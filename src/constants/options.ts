@@ -13,12 +13,11 @@ export const READING_STATUSES: { key: ReadingStatusKey; label: string }[] = [
   { key: "on_hold", label: "On Hold" },
 ];
 
-export type ShelfModeKey = "cover" | "spine" | "flat";
+export type ShelfModeKey = "cover" | "spine";
 
 export const SHELF_MODES: { key: ShelfModeKey; label: string }[] = [
   { key: "cover", label: "Cover" },
   { key: "spine", label: "Spine" },
-  { key: "flat", label: "Flat Stack" },
 ];
 
 export type ShelfThemeKey =
@@ -34,7 +33,7 @@ export interface ShelfThemeConfig {
   shelf: string;
   text: string;
   accent: string;
-  stackColors: string[];
+  spineColors: string[];
 }
 
 export const SHELF_THEMES: Record<ShelfThemeKey, ShelfThemeConfig> = {
@@ -45,7 +44,7 @@ export const SHELF_THEMES: Record<ShelfThemeKey, ShelfThemeConfig> = {
     shelf: "#CBD5E1",
     text: "#0F172A",
     accent: "#2563EB",
-    stackColors: ["#E2E8F0", "#F1F5F9", "#CBD5E1", "#DBEAFE"],
+    spineColors: ["#94A3B8", "#64748B", "#475569", "#3B82F6"],
   },
   soft_pastel: {
     key: "soft_pastel",
@@ -54,7 +53,7 @@ export const SHELF_THEMES: Record<ShelfThemeKey, ShelfThemeConfig> = {
     shelf: "#FBCFE8",
     text: "#3B0764",
     accent: "#DB2777",
-    stackColors: ["#FCE7F3", "#EDE9FE", "#FEF3C7", "#E0F2FE"],
+    spineColors: ["#F472B6", "#C084FC", "#FBBF24", "#60A5FA"],
   },
   dark_academia: {
     key: "dark_academia",
@@ -63,7 +62,7 @@ export const SHELF_THEMES: Record<ShelfThemeKey, ShelfThemeConfig> = {
     shelf: "#57412F",
     text: "#F5F5F4",
     accent: "#D97706",
-    stackColors: ["#7C2D12", "#3F2E21", "#5C4033", "#292524"],
+    spineColors: ["#7C2D12", "#3F2E21", "#5C4033", "#92400E"],
   },
   cottagecore: {
     key: "cottagecore",
@@ -72,21 +71,6 @@ export const SHELF_THEMES: Record<ShelfThemeKey, ShelfThemeConfig> = {
     shelf: "#A3B18A",
     text: "#283618",
     accent: "#588157",
-    stackColors: ["#E9EDC9", "#FAEDCD", "#CCD5AE", "#DDE5B6"],
+    spineColors: ["#6B9080", "#A4C3B2", "#DDA15E", "#588157"],
   },
 };
-
-export interface ShelfDecorationOption {
-  key: string;
-  label: string;
-  icon: string;
-}
-
-export const SHELF_DECORATIONS: ShelfDecorationOption[] = [
-  { key: "plant", label: "Plant", icon: "leaf" },
-  { key: "candle", label: "Candle", icon: "flame" },
-  { key: "coffee", label: "Coffee", icon: "cafe" },
-  { key: "star", label: "Starlight", icon: "sparkles" },
-  { key: "bookmark_charm", label: "Charm", icon: "ribbon" },
-  { key: "heart_accent", label: "Heart", icon: "heart" },
-];

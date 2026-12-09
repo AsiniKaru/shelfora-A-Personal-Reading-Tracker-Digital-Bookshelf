@@ -14,21 +14,9 @@ import { useApp, type BookItem } from "../../src/context/AppContext";
 import {
   SHELF_MODES,
   SHELF_THEMES,
-  SHELF_DECORATIONS,
   type ShelfModeKey,
   type ShelfThemeKey,
 } from "../../src/constants/options";
-
-const SPINE_COLORS = [
-  "#7C3AED",
-  "#2563EB",
-  "#059669",
-  "#D97706",
-  "#DC2626",
-  "#0F766E",
-  "#4F46E5",
-  "#BE185D",
-];
 
 function moveItem<T>(arr: T[], fromIndex: number, toIndex: number): T[] {
   if (
@@ -60,12 +48,14 @@ export default function BookshelfHomeScreen() {
   const [showCustomize, setShowCustomize] = useState(false);
   const [arrangeMode, setArrangeMode] = useState(false);
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
-  const [selectedDecoKey, setSelectedDecoKey] = useState<string | null>(null);
 
   const activeTheme =
     SHELF_THEMES[shelfSettings.theme] || SHELF_THEMES.minimalist;
 
-  // Order on-shelf books using persisted shelfOrder first, then any newly added books
+  // Normalize layout in case "flat" was previously saved
+  const currentLayout: ShelfModeKey =
+    shelfSettings.layout === "spine" ? "spine" : "cover";
+
   const orderedShelfBooks = useMemo(() => {
     const visible = books.filter((b) => b.onShelf !== false);
     const order = shelfSettings.shelfOrder || [];
@@ -84,30 +74,14 @@ export default function BookshelfHomeScreen() {
     });
   }, [books, shelfSettings.shelfOrder]);
 
-  const decorations = shelfSettings.selectedDecorations || [];
-
-  // Group books into shelf rows / horizontal stacks
-  const shelfGroups = useMemo(() => {
-    if (shelfSettings.layout === "flat") {
-      // Each stack holds up to 4 horizontal stacked books; up to 2 stacks per shelf plank
-      const stacks: BookItem[][] = [];
-      for (let i = 0; i < orderedShelfBooks.length; i += 4) {
-        stacks.push(orderedShelfBooks.slice(i, i + 4));
-      }
-      const planks: BookItem[][][] = [];
-      for (let i = 0; i < stacks.length; i += 2) {
-        planks.push(stacks.slice(i, i + 2));
-      }
-      return planks;
-    }
-
-    const chunkSize = shelfSettings.layout === "spine" ? 7 : 4;
-    const rows: BookItem[][][] = [];
+  const shelfRows = useMemo(() => {
+    const chunkSize = currentLayout === "spine" ? 7 : 4;
+    const rows: BookItem[][] = [];
     for (let i = 0; i < orderedShelfBooks.length; i += chunkSize) {
-      rows.push([orderedShelfBooks.slice(i, i + chunkSize)]);
+      rows.push(orderedShelfBooks.slice(i, i + chunkSize));
     }
     return rows;
-  }, [orderedShelfBooks, shelfSettings.layout]);
+  }, [orderedShelfBooks, currentLayout]);
 
   const handleLayoutChange = async (layout: ShelfModeKey) => {
     await updateShelfSettings({ layout });
@@ -115,14 +89,6 @@ export default function BookshelfHomeScreen() {
 
   const handleThemeChange = async (theme: ShelfThemeKey) => {
     await updateShelfSettings({ theme });
-  };
-
-  const handleToggleDecoration = async (key: string) => {
-    const next = decorations.includes(key)
-      ? decorations.filter((d) => d !== key)
-      : [...decorations, key];
-    if (selectedDecoKey === key) setSelectedDecoKey(null);
-    await updateShelfSettings({ selectedDecorations: next });
   };
 
   const handleMoveSelectedBook = async (delta: number) => {
@@ -135,19 +101,8 @@ export default function BookshelfHomeScreen() {
     await updateShelfOrder(nextIds);
   };
 
-  const handleMoveSelectedDeco = async (delta: number) => {
-    if (!selectedDecoKey) return;
-    const currentIdx = decorations.indexOf(selectedDecoKey);
-    const targetIdx = currentIdx + delta;
-    if (currentIdx === -1 || targetIdx < 0 || targetIdx >= decorations.length)
-      return;
-    const nextDecos = moveItem(decorations, currentIdx, targetIdx);
-    await updateShelfSettings({ selectedDecorations: nextDecos });
-  };
-
   const handleBookTap = (book: BookItem) => {
     if (arrangeMode) {
-      setSelectedDecoKey(null);
       setSelectedBookId((prev) => (prev === book.id ? null : book.id));
       return;
     }
@@ -173,8 +128,9 @@ export default function BookshelfHomeScreen() {
   const renderSingleBook = (book: BookItem, globalIndex: number) => {
     const isSelected = arrangeMode && selectedBookId === book.id;
 
-    if (shelfSettings.layout === "spine") {
-      const spineColor = SPINE_COLORS[globalIndex % SPINE_COLORS.length];
+   if (currentLayout === "spine") {
+      const palette = activeTheme.spineColors;
+      const spineColor = palette[globalIndex % palette.length];
       return (
         <TouchableOpacity
           key={book.id}
@@ -185,14 +141,13 @@ export default function BookshelfHomeScreen() {
           ]}
           onPress={() => handleBookTap(book)}
         >
-          <Text style={styles.spineText} numberOfLines={3}>
+          <Text style={styles.spineTextVertical} numberOfLines={2}>
             {book.title}
           </Text>
         </TouchableOpacity>
       );
     }
 
-    // Cover mode
     return (
       <TouchableOpacity
         key={book.id}
@@ -226,8 +181,7 @@ export default function BookshelfHomeScreen() {
           <Text
             style={[styles.subText, { color: activeTheme.text, opacity: 0.72 }]}
           >
-            {orderedShelfBooks.length} books •{" "}
-            {SHELF_THEMES[shelfSettings.theme]?.label || "Minimalist"}
+            {orderedShelfBooks.length} books • {activeTheme.label}
           </Text>
         </View>
 
@@ -237,7 +191,6 @@ export default function BookshelfHomeScreen() {
             onPress={() => {
               setArrangeMode((prev) => !prev);
               setSelectedBookId(null);
-              setSelectedDecoKey(null);
             }}
           >
             <Ionicons
@@ -270,26 +223,18 @@ export default function BookshelfHomeScreen() {
           <Text style={styles.arrangeInfo}>
             {selectedBookId
               ? "Book selected — move position:"
-              : selectedDecoKey
-              ? "Decoration selected — move position:"
-              : "Tap a book or decoration icon to select and move it"}
+              : "Tap a book to select and move it"}
           </Text>
           <View style={styles.moveBtns}>
             <TouchableOpacity
               style={styles.moveBtn}
-              onPress={() => {
-                if (selectedBookId) handleMoveSelectedBook(-1);
-                if (selectedDecoKey) handleMoveSelectedDeco(-1);
-              }}
+              onPress={() => handleMoveSelectedBook(-1)}
             >
               <Ionicons name="arrow-back" size={18} color="#FFFFFF" />
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.moveBtn}
-              onPress={() => {
-                if (selectedBookId) handleMoveSelectedBook(1);
-                if (selectedDecoKey) handleMoveSelectedDeco(1);
-              }}
+              onPress={() => handleMoveSelectedBook(1)}
             >
               <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
             </TouchableOpacity>
@@ -303,7 +248,7 @@ export default function BookshelfHomeScreen() {
           <Text style={styles.customLabel}>Shelf Layout Mode</Text>
           <View style={styles.optionRow}>
             {SHELF_MODES.map((m) => {
-              const active = shelfSettings.layout === m.key;
+              const active = currentLayout === m.key;
               return (
                 <TouchableOpacity
                   key={m.key}
@@ -340,62 +285,11 @@ export default function BookshelfHomeScreen() {
               );
             })}
           </View>
-
-          <Text style={styles.customLabel}>Decorations (Icons Only on Shelf)</Text>
-          <View style={styles.optionRow}>
-            {SHELF_DECORATIONS.map((dec) => {
-              const active = decorations.includes(dec.key);
-              return (
-                <TouchableOpacity
-                  key={dec.key}
-                  style={[styles.pillBtn, active && styles.pillBtnActive]}
-                  onPress={() => handleToggleDecoration(dec.key)}
-                >
-                  <Ionicons
-                    name={dec.icon as any}
-                    size={16}
-                    color={active ? "#fff" : "#334155"}
-                  />
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
-      )}
-
-      {/* Icon-Only Decorations Row (No Name Tags) */}
-      {decorations.length > 0 && (
-        <View style={styles.decoIconRow}>
-          {decorations.map((key) => {
-            const item = SHELF_DECORATIONS.find((d) => d.key === key);
-            if (!item) return null;
-            const isSelected = arrangeMode && selectedDecoKey === key;
-            return (
-              <TouchableOpacity
-                key={key}
-                style={[
-                  styles.decoIconOnlyBtn,
-                  isSelected && styles.selectedOutline,
-                ]}
-                onPress={() => {
-                  if (!arrangeMode) return;
-                  setSelectedBookId(null);
-                  setSelectedDecoKey((prev) => (prev === key ? null : key));
-                }}
-              >
-                <Ionicons
-                  name={item.icon as any}
-                  size={24}
-                  color={activeTheme.accent}
-                />
-              </TouchableOpacity>
-            );
-          })}
         </View>
       )}
 
       {/* Shelf Planks */}
-      {shelfGroups.length === 0 ? (
+      {shelfRows.length === 0 ? (
         <View style={styles.emptyShelf}>
           <Ionicons name="library-outline" size={44} color="#94A3B8" />
           <Text style={[styles.emptyTitle, { color: activeTheme.text }]}>
@@ -414,61 +308,18 @@ export default function BookshelfHomeScreen() {
           </TouchableOpacity>
         </View>
       ) : (
-        shelfGroups.map((plankStacks, plankIdx) => (
+        shelfRows.map((rowBooks, plankIdx) => (
           <View key={`plank-${plankIdx}`} style={styles.shelfSection}>
-            {shelfSettings.layout === "flat" ? (
-              <View style={styles.flatPlankRow}>
-                {plankStacks.map((stackBooks, stackIdx) => {
-                  // Render bottom-to-top so stack looks naturally piled on the plank
-                  const visualStack = [...stackBooks].reverse();
-                  return (
-                    <View key={`stack-${stackIdx}`} style={styles.flatStackCol}>
-                      {visualStack.map((book, bIdx) => {
-                        const isSelected =
-                          arrangeMode && selectedBookId === book.id;
-                        const tone =
-                          activeTheme.stackColors[
-                            (plankIdx + stackIdx + bIdx) %
-                              activeTheme.stackColors.length
-                          ];
-                        return (
-                          <TouchableOpacity
-                            key={book.id}
-                            style={[
-                              styles.flatHorizontalBook,
-                              { backgroundColor: tone },
-                              isSelected && styles.selectedOutline,
-                            ]}
-                            onPress={() => handleBookTap(book)}
-                          >
-                            <Text style={styles.flatBookTitle} numberOfLines={1}>
-                              {book.title}
-                            </Text>
-                            <Text
-                              style={styles.flatBookAuthor}
-                              numberOfLines={1}
-                            >
-                              {book.author}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  );
-                })}
-              </View>
-            ) : (
-              <View
-                style={[
-                  styles.booksRow,
-                  shelfSettings.layout === "spine" && styles.spineRow,
-                ]}
-              >
-                {plankStacks[0].map((book, idx) =>
-                  renderSingleBook(book, plankIdx * 6 + idx)
-                )}
-              </View>
-            )}
+            <View
+              style={[
+                styles.booksRow,
+                currentLayout === "spine" && styles.spineRow,
+              ]}
+            >
+              {rowBooks.map((book, idx) =>
+                renderSingleBook(book, plankIdx * 7 + idx)
+              )}
+            </View>
 
             <View
               style={[styles.shelfPlank, { backgroundColor: activeTheme.shelf }]}
@@ -555,22 +406,6 @@ const styles = StyleSheet.create({
   pillBtnActive: { backgroundColor: "#0F172A" },
   pillText: { fontSize: 12, fontWeight: "600", color: "#334155" },
   pillTextActive: { color: "#FFFFFF" },
-  decoIconRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-    marginBottom: 12,
-  },
-  decoIconOnlyBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: "rgba(255,255,255,0.85)",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
   selectedOutline: {
     borderWidth: 2.5,
     borderColor: "#2563EB",
@@ -602,50 +437,22 @@ const styles = StyleSheet.create({
     color: "#334155",
     textAlign: "center",
   },
-  spineItem: {
-    width: 36,
-    height: 112,
+ spineItem: {
+    width: 40,
+    height: 122,
     borderRadius: 4,
-    paddingVertical: 8,
-    paddingHorizontal: 3,
     justifyContent: "center",
     alignItems: "center",
+    overflow: "hidden",
   },
-  spineText: {
+  spineTextVertical: {
+    width: 112,
+    lineHeight: 12,
     color: "#FFFFFF",
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: "700",
     textAlign: "center",
-  },
-  flatPlankRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
-    gap: 14,
-    paddingHorizontal: 6,
-  },
-  flatStackCol: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "flex-end",
-  },
-  flatHorizontalBook: {
-    width: "100%",
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: "rgba(15, 23, 42, 0.16)",
-    marginBottom: 2,
-  },
-  flatBookTitle: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#0F172A",
-  },
-  flatBookAuthor: {
-    fontSize: 9,
-    color: "#334155",
+    transform: [{ rotate: "-90deg" }],
   },
   shelfPlank: {
     height: 14,

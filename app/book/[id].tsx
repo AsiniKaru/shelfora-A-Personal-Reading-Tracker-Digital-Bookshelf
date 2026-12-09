@@ -21,10 +21,11 @@ import {
 export default function BookDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { books, updateBook, deleteBook, addReadingSession } = useApp();
+  const { books, updateBook, deleteBook } = useApp();
 
   const book = books.find((b) => b.id === id);
 
+  const [isEditing, setIsEditing] = useState(false);
   const [status, setStatus] = useState<ReadingStatusKey>("want_to_read");
   const [currentPage, setCurrentPage] = useState("0");
   const [totalPages, setTotalPages] = useState("0");
@@ -32,11 +33,6 @@ export default function BookDetailScreen() {
   const [notes, setNotes] = useState("");
   const [onShelf, setOnShelf] = useState(true);
   const [saving, setSaving] = useState(false);
-
-  // Quick session log state
-  const [sessionMinutes, setSessionMinutes] = useState("20");
-  const [sessionPages, setSessionPages] = useState("10");
-  const [loggingSession, setLoggingSession] = useState(false);
 
   useEffect(() => {
     if (!book) return;
@@ -66,6 +62,9 @@ export default function BookDetailScreen() {
       ? Math.min(100, Math.round((parsedCurrent / parsedTotal) * 100))
       : 0;
 
+  const statusLabel =
+    READING_STATUSES.find((s) => s.key === status)?.label || status;
+
   const handleSaveChanges = async () => {
     try {
       setSaving(true);
@@ -82,50 +81,12 @@ export default function BookDetailScreen() {
         finishDate:
           status === "finished" ? book.finishDate || todayStr : book.finishDate,
       });
+      setIsEditing(false);
       Alert.alert("Saved", "Book details updated.");
     } catch (err: any) {
       Alert.alert("Error", err?.message || "Could not save changes.");
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleLogSession = async () => {
-    const mins = Number(sessionMinutes) || 0;
-    const pgs = Number(sessionPages) || 0;
-    if (mins <= 0 && pgs <= 0) {
-      Alert.alert("Enter values", "Add reading minutes or pages read.");
-      return;
-    }
-
-    try {
-      setLoggingSession(true);
-      const todayStr = new Date().toISOString().slice(0, 10);
-      await addReadingSession({
-        bookId: book.id,
-        bookTitle: book.title,
-        date: todayStr,
-        duration: mins,
-        pagesRead: pgs,
-        notes: `Logged from ${book.title}`,
-      });
-
-      const nextPage =
-        parsedTotal > 0
-          ? Math.min(parsedTotal, parsedCurrent + pgs)
-          : parsedCurrent + pgs;
-
-      await updateBook(book.id, {
-        currentPage: nextPage,
-        status:
-          parsedTotal > 0 && nextPage >= parsedTotal ? "finished" : status,
-      });
-      setCurrentPage(String(nextPage));
-      Alert.alert("Session Logged", "Recorded in your reading calendar & insights.");
-    } catch (err: any) {
-      Alert.alert("Error", err?.message || "Could not log session.");
-    } finally {
-      setLoggingSession(false);
     }
   };
 
@@ -145,8 +106,27 @@ export default function BookDetailScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: "Book Details" }} />
+      <Stack.Screen
+        options={{
+          title: isEditing ? "Edit Book" : "Book Details",
+          headerRight: () => (
+            <TouchableOpacity
+              onPress={() => setIsEditing((prev) => !prev)}
+              style={{ paddingHorizontal: 6 }}
+              hitSlop={8}
+            >
+              <Ionicons
+                name={isEditing ? "close-outline" : "pencil"}
+                size={22}
+                color="#0F172A"
+              />
+            </TouchableOpacity>
+          ),
+        }}
+      />
+
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        {/* Top Book Info */}
         <View style={styles.heroRow}>
           {book.coverImage ? (
             <Image source={{ uri: book.coverImage }} style={styles.cover} />
@@ -165,144 +145,147 @@ export default function BookDetailScreen() {
           </View>
         </View>
 
-        {book.description ? (
-          <Text style={styles.description}>{book.description}</Text>
-        ) : null}
-
-        {/* Reading Status */}
-        <Text style={styles.sectionLabel}>Reading Status</Text>
-        <View style={styles.statusGrid}>
-          {READING_STATUSES.map((st) => {
-            const active = status === st.key;
-            return (
-              <TouchableOpacity
-                key={st.key}
-                style={[styles.statusChip, active && styles.statusChipActive]}
-                onPress={() => setStatus(st.key)}
-              >
-                <Text
-                  style={[
-                    styles.statusChipText,
-                    active && styles.statusChipTextActive,
-                  ]}
-                >
-                  {st.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Progress */}
-        <Text style={styles.sectionLabel}>Progress ({progressPct}%)</Text>
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${progressPct}%` }]} />
-        </View>
-        <View style={styles.rowGap}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.smallLabel}>Current Page</Text>
-            <TextInput
-              style={styles.input}
-              keyboardType="numeric"
-              value={currentPage}
-              onChangeText={setCurrentPage}
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.smallLabel}>Total Pages</Text>
-            <TextInput
-              style={styles.input}
-              keyboardType="numeric"
-              value={totalPages}
-              onChangeText={setTotalPages}
-            />
-          </View>
-        </View>
-
-        {/* Rating */}
-        <Text style={styles.sectionLabel}>Your Rating</Text>
-        <View style={styles.starsRow}>
-          {[1, 2, 3, 4, 5].map((star) => (
-            <TouchableOpacity key={star} onPress={() => setRating(star)}>
-              <Ionicons
-                name={star <= rating ? "star" : "star-outline"}
-                size={28}
-                color="#D97706"
-              />
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Notes */}
-        <Text style={styles.sectionLabel}>Reading Notes & Reflections</Text>
-        <TextInput
-          style={[styles.input, styles.notesInput]}
-          placeholder="Write quotes, thoughts, or chapter notes..."
-          multiline
-          value={notes}
-          onChangeText={setNotes}
-        />
-
-        {/* Bookshelf Toggle */}
-        <TouchableOpacity
-          style={styles.shelfToggle}
-          onPress={() => setOnShelf((prev) => !prev)}
-        >
-          <Ionicons
-            name={onShelf ? "checkbox" : "square-outline"}
-            size={22}
-            color="#0F172A"
-          />
-          <Text style={styles.shelfToggleText}>
-            Display on Virtual Bookshelf
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.primaryBtn}
-          onPress={handleSaveChanges}
-          disabled={saving}
-        >
-          {saving ? (
-            <ActivityIndicator color="#fff" />
+        {/* READING STATUS */}
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionLabel}>READING STATUS</Text>
+          {!isEditing ? (
+            <View style={styles.readValueRow}>
+              <Text style={styles.readValueText}>{statusLabel}</Text>
+            </View>
           ) : (
-            <Text style={styles.btnText}>Save Book Changes</Text>
+            <View style={styles.statusGrid}>
+              {READING_STATUSES.map((st) => {
+                const active = status === st.key;
+                return (
+                  <TouchableOpacity
+                    key={st.key}
+                    style={[
+                      styles.statusChip,
+                      active && styles.statusChipActive,
+                    ]}
+                    onPress={() => setStatus(st.key)}
+                  >
+                    <Text
+                      style={[
+                        styles.statusChipText,
+                        active && styles.statusChipTextActive,
+                      ]}
+                    >
+                      {st.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           )}
-        </TouchableOpacity>
-
-        {/* Quick Reading Session Logger */}
-        <View style={styles.sessionBox}>
-          <Text style={styles.sectionLabel}>Log Today's Reading Session</Text>
-          <View style={styles.rowGap}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.smallLabel}>Minutes</Text>
-              <TextInput
-                style={styles.input}
-                keyboardType="numeric"
-                value={sessionMinutes}
-                onChangeText={setSessionMinutes}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.smallLabel}>Pages Read</Text>
-              <TextInput
-                style={styles.input}
-                keyboardType="numeric"
-                value={sessionPages}
-                onChangeText={setSessionPages}
-              />
-            </View>
-          </View>
-          <TouchableOpacity
-            style={styles.secondaryBtn}
-            onPress={handleLogSession}
-            disabled={loggingSession}
-          >
-            <Text style={styles.secondaryBtnText}>
-              {loggingSession ? "Logging..." : "+ Log Reading Session"}
-            </Text>
-          </TouchableOpacity>
         </View>
+
+        {/* PROGRESS */}
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionLabel}>PROGRESS</Text>
+          <View style={styles.progressHeader}>
+            <Text style={styles.readValueText}>
+              {parsedCurrent} / {parsedTotal || "?"} pages
+            </Text>
+            <Text style={styles.pctText}>{progressPct}%</Text>
+          </View>
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${progressPct}%` }]} />
+          </View>
+
+          {isEditing && (
+            <View style={styles.rowGap}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.smallLabel}>Current Page</Text>
+                <TextInput
+                  style={styles.input}
+                  keyboardType="numeric"
+                  value={currentPage}
+                  onChangeText={setCurrentPage}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.smallLabel}>Total Pages</Text>
+                <TextInput
+                  style={styles.input}
+                  keyboardType="numeric"
+                  value={totalPages}
+                  onChangeText={setTotalPages}
+                />
+              </View>
+            </View>
+          )}
+        </View>
+
+        {/* MY RATING */}
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionLabel}>MY RATING</Text>
+          <View style={styles.starsRow}>
+            {[1, 2, 3, 4, 5].map((star) => (
+              <TouchableOpacity
+                key={star}
+                disabled={!isEditing}
+                onPress={() => setRating(star)}
+              >
+                <Ionicons
+                  name={star <= rating ? "star" : "star-outline"}
+                  size={28}
+                  color="#F59E0B"
+                />
+              </TouchableOpacity>
+            ))}
+            <Text style={styles.ratingNum}>{rating.toFixed(1)}</Text>
+          </View>
+        </View>
+
+        {/* MY NOTE */}
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionLabel}>MY NOTE</Text>
+          {!isEditing ? (
+            <Text style={styles.notesReadText}>
+              {notes.trim() ? notes : "No notes added yet."}
+            </Text>
+          ) : (
+            <TextInput
+              style={[styles.input, styles.notesInput]}
+              placeholder="Write your thoughts or notes..."
+              multiline
+              value={notes}
+              onChangeText={setNotes}
+            />
+          )}
+        </View>
+
+        {/* Edit-only Shelf Toggle & Save */}
+        {isEditing && (
+          <>
+            <TouchableOpacity
+              style={styles.shelfToggle}
+              onPress={() => setOnShelf((prev) => !prev)}
+            >
+              <Ionicons
+                name={onShelf ? "checkbox" : "square-outline"}
+                size={22}
+                color="#0F172A"
+              />
+              <Text style={styles.shelfToggleText}>
+                Show on Virtual Bookshelf
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              onPress={handleSaveChanges}
+              disabled={saving}
+            >
+              {saving ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.btnText}>Save Changes</Text>
+              )}
+            </TouchableOpacity>
+          </>
+        )}
 
         <TouchableOpacity style={styles.deleteBtn} onPress={handleDelete}>
           <Text style={styles.deleteBtnText}>Delete Book</Text>
@@ -315,24 +298,72 @@ export default function BookDetailScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F8FAFC" },
   content: { padding: 16, paddingBottom: 48 },
-  centered: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24 },
+  centered: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
   notFoundText: { fontSize: 16, color: "#475569", marginBottom: 12 },
-  smallBtn: { backgroundColor: "#0F172A", paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 },
+  smallBtn: {
+    backgroundColor: "#0F172A",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
   smallBtnText: { color: "#fff", fontWeight: "600" },
-  heroRow: { flexDirection: "row", gap: 14, marginBottom: 14 },
-  cover: { width: 92, height: 136, borderRadius: 8, backgroundColor: "#E2E8F0" },
+  heroRow: { flexDirection: "row", gap: 14, marginBottom: 16 },
+  cover: {
+    width: 90,
+    height: 134,
+    borderRadius: 8,
+    backgroundColor: "#E2E8F0",
+  },
   coverPlaceholder: { justifyContent: "center", alignItems: "center" },
   title: { fontSize: 20, fontWeight: "700", color: "#0F172A" },
   author: { fontSize: 15, color: "#475569", marginTop: 4 },
   meta: { fontSize: 13, color: "#64748B", marginTop: 6 },
-  description: { fontSize: 14, color: "#334155", lineHeight: 20, marginBottom: 16 },
-  sectionLabel: { fontSize: 15, fontWeight: "700", color: "#0F172A", marginTop: 10, marginBottom: 8 },
-  smallLabel: { fontSize: 12, color: "#64748B", marginBottom: 4 },
-  statusGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
+  sectionCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    marginBottom: 12,
+  },
+  sectionLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    color: "#64748B",
+    marginBottom: 8,
+  },
+  readValueRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  readValueText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#0F172A",
+  },
+  pctText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#0F172A",
+  },
+  progressHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  statusGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   statusChip: {
-    backgroundColor: "#E2E8F0",
+    backgroundColor: "#F1F5F9",
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 7,
     borderRadius: 18,
   },
   statusChipActive: { backgroundColor: "#0F172A" },
@@ -346,23 +377,35 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   progressFill: { height: "100%", backgroundColor: "#0F172A" },
-  rowGap: { flexDirection: "row", gap: 10 },
+  smallLabel: { fontSize: 12, color: "#64748B", marginBottom: 4 },
+  rowGap: { flexDirection: "row", gap: 10, marginTop: 4 },
   input: {
-    backgroundColor: "#fff",
+    backgroundColor: "#F8FAFC",
     borderWidth: 1,
     borderColor: "#CBD5E1",
     borderRadius: 10,
-    padding: 11,
+    padding: 10,
     fontSize: 15,
     color: "#0F172A",
   },
-  starsRow: { flexDirection: "row", gap: 10, marginBottom: 8 },
-  notesInput: { height: 100, textAlignVertical: "top", marginBottom: 12 },
+  starsRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  ratingNum: {
+    marginLeft: 6,
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#0F172A",
+  },
+  notesReadText: {
+    fontSize: 14,
+    color: "#334155",
+    lineHeight: 21,
+  },
+  notesInput: { height: 100, textAlignVertical: "top" },
   shelfToggle: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginBottom: 14,
+    marginVertical: 8,
   },
   shelfToggleText: { fontSize: 14, fontWeight: "600", color: "#0F172A" },
   primaryBtn: {
@@ -370,28 +413,11 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 10,
     alignItems: "center",
+    marginTop: 6,
   },
   btnText: { color: "#fff", fontWeight: "600", fontSize: 15 },
-  sessionBox: {
-    marginTop: 22,
-    backgroundColor: "#fff",
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  secondaryBtn: {
-    backgroundColor: "#EFF6FF",
-    borderWidth: 1,
-    borderColor: "#BFDBFE",
-    padding: 12,
-    borderRadius: 10,
-    alignItems: "center",
-    marginTop: 8,
-  },
-  secondaryBtnText: { color: "#1D4ED8", fontWeight: "700", fontSize: 14 },
   deleteBtn: {
-    marginTop: 20,
+    marginTop: 18,
     padding: 13,
     borderRadius: 10,
     borderWidth: 1,
