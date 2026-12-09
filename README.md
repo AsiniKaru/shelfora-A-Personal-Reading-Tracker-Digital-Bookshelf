@@ -1,56 +1,129 @@
-# Welcome to your Expo app 👋
+# 📚 Shelfora — Your Personal Bookshelf
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+*Every shelf has a story.*
 
-## Get started
+**Shelfora** is a personal book collection and reading-tracking mobile application built with **React Native**, **Expo**, **TypeScript**, and **Firebase**. It gives readers a digital space to organize their library, track reading progress, place books across calendar dates, customize their virtual bookshelf, and review reading statistics.
 
-1. Install dependencies
+---
 
-   ```bash
-   npm install
-   ```
+## ✨ Features
 
-2. Start the app
+### 🔐 Authentication & User Management
+- User registration, sign-in, and sign-out via **Firebase Authentication** (Email/Password).
+- Password reset support and persistent user profile data in **Cloud Firestore**.
 
-   ```bash
-   npx expo start
-   ```
+### 📖 Personal Book Library
+- Search and discover books through an external book API and add books to your personal collection.
+- Organize books across reading statuses (*Want to Read*, *Currently Reading*, *Finished*, *On Hold*, *Abandoned*).
+- Search, filter, sort, toggle favourites, and delete books with live Firestore updates.
 
-In the output, you'll find options to open the app in a
+### 📋 Book Details (Read-Only Default + Edit Mode)
+- Opens in a clean **read-only** view displaying **Reading Status**, **Progress**, **My Rating** (1–5 stars), and **My Note**.
+- Tap the **edit (pencil) icon** in the header to unlock editing for status, page progress, star rating, notes, and shelf visibility.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+### 🪴 Personal Virtual Bookshelf
+- Displays books assigned to your shelf in **Cover** or **Spine** view.
+- **Spine View** rotates book titles vertically (wrapping up to 2 lines for longer titles) and pulls spine colors dynamically from the active theme.
+- Switch themes (**Minimalist**, **Soft Pastel**, **Dark Academia**, **Cottagecore**) and arrange book order (`shelfOrder`) with changes saved to Firestore.
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+### 🗓️ Reading Calendar & Multi-Day Placement
+- Monthly calendar grid displaying book cover thumbnails and star ratings on assigned dates, including **overlapping cover/star stacks** when multiple books share the same day.
+- Select a book from a dropdown showing its **cover image and title** (prioritizing *Currently Reading* books).
+- Assign a book to a single selected day or use the **From – To day picker bar** below the calendar to place a book across multiple days at once.
 
-## Get a fresh project
+### 📈 Reading Insights
+- Track total books, finished books, pages read, and logged reading minutes.
+- View breakdowns by reading status and top genres, and set/update a **yearly reading goal**.
 
-When you're ready, run:
+---
 
-```bash
-npm run reset-project
-```
+## 🛠️ Tech Stack
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+| Category | Technology |
+| :--- | :--- |
+| Framework & Language | React Native, Expo (Expo Router), TypeScript |
+| Backend & Persistence | Firebase Authentication, Cloud Firestore |
+| Book Discovery | Public Book Search API |
+| State Management | React Context (`AppContext`) |
 
-### Other setup steps
+---
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## 🗂️ Project Structure
 
-## Learn more
+```text
+Shelfora/
+├── app/
+│   ├── (auth)/
+│   ├── (tabs)/
+│   │   ├── index.tsx
+│   │   ├── library.tsx
+│   │   ├── calendar.tsx
+│   │   └── insights.tsx
+│   ├── book/
+│   │   └── [id].tsx
+│   └── _layout.tsx
+├── src/
+│   ├── config/
+│   │   └── firebase.ts
+│   ├── constants/
+│   │   └── options.ts
+│   ├── context/
+│   │   └── AppContext.tsx
+│   └── services/
+├── .env
+├── app.json
+├── package.json
+└── README.md
 
-To learn more about developing your project with Expo, look at the following resources:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+⚙️ Getting Started
+Prerequisites
+Node.js and npm
 
-## Join the community
+Git
 
-Join our community of developers creating universal apps.
+Expo Go on a physical device or an Android/iOS emulator
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+A Firebase project with Authentication (Email/Password) and Cloud Firestore enabled
+
+1. Clone & Install
+Bash
+git clone [https://github.com/YOUR_USERNAME/shelfora.git](https://github.com/YOUR_USERNAME/shelfora.git)
+cd shelfora
+npm install
+2. Configure Environment Variables
+Create a .env file in the project root (do not commit .env to Git) with your Firebase credentials:
+
+Code snippet
+EXPO_PUBLIC_FIREBASE_API_KEY=your_api_key
+EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=your_auth_domain
+EXPO_PUBLIC_FIREBASE_PROJECT_ID=your_project_id
+EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=your_storage_bucket
+EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_messaging_sender_id
+EXPO_PUBLIC_FIREBASE_APP_ID=your_app_id
+3. Run the App
+Bash
+npx expo start --clear
+Scan the QR code in Expo Go or open it on your emulator.
+
+🔒 Security & Privacy
+User accounts are authenticated via Firebase Authentication, and user collections (users/{uid}/books, readingSessions, and profile/shelf settings) are scoped per user UID.
+
+Keep .env out of version control and apply appropriate Firestore security rules before production use.
+
+🚧 Project Scope
+Shelfora focuses on personal book organization, reading progress/calendar tracking, and virtual bookshelf customization. It does not include ebook reading/downloads, book purchasing/lending, or social/public review feeds.
+
+👩‍💻 Developer
+Developer: Asini Karunanayaka
+
+Project: Shelfora — Personal Book Collection & Reading Tracker
+
+Shelfora — Every shelf has a story. 📚
+
+
+---
+
+### Quick Check Before You Commit `README.md`
+* Double-check your exact folder names (`src/` vs top-level folders, or any extra files under `app/`) so the **Project Structure** tree matches your repo 1:1.
+* If your assignment/course requires a specific course title or Google Books API key variable name, swap those lines in before running `git add README.md && git commit -m "Update README for Shelfora MVP"`.
