@@ -62,8 +62,8 @@ export default function BookDetailScreen() {
       ? Math.min(100, Math.round((parsedCurrent / parsedTotal) * 100))
       : 0;
 
-  const statusLabel =
-    READING_STATUSES.find((s) => s.key === status)?.label || status;
+  const statusObj =
+    READING_STATUSES.find((s) => s.key === status) || READING_STATUSES[0];
 
   const handleSaveChanges = async () => {
     try {
@@ -108,17 +108,21 @@ export default function BookDetailScreen() {
     <>
       <Stack.Screen
         options={{
+          headerShown: true,
           title: isEditing ? "Edit Book" : "Book Details",
+          headerStyle: { backgroundColor: "#FAF5EE" },
+          headerTintColor: "#2C221E",
+          headerTitleStyle: { fontWeight: "800", fontSize: 18 },
           headerRight: () => (
             <TouchableOpacity
               onPress={() => setIsEditing((prev) => !prev)}
-              style={{ paddingHorizontal: 6 }}
+              style={styles.headerEditBtn}
               hitSlop={8}
             >
               <Ionicons
-                name={isEditing ? "close-outline" : "pencil"}
-                size={22}
-                color="#0F172A"
+                name={isEditing ? "close" : "pencil"}
+                size={19}
+                color={isEditing ? "#2C221E" : "#FFFFFF"}
               />
             </TouchableOpacity>
           ),
@@ -132,10 +136,10 @@ export default function BookDetailScreen() {
             <Image source={{ uri: book.coverImage }} style={styles.cover} />
           ) : (
             <View style={[styles.cover, styles.coverPlaceholder]}>
-              <Ionicons name="book" size={32} color="#64748B" />
+              <Ionicons name="book" size={32} color="#8D6346" />
             </View>
           )}
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, justifyContent: "center" }}>
             <Text style={styles.title}>{book.title}</Text>
             <Text style={styles.author}>{book.author}</Text>
             <Text style={styles.meta}>
@@ -150,7 +154,21 @@ export default function BookDetailScreen() {
           <Text style={styles.sectionLabel}>READING STATUS</Text>
           {!isEditing ? (
             <View style={styles.readValueRow}>
-              <Text style={styles.readValueText}>{statusLabel}</Text>
+              <View
+                style={[
+                  styles.statusBadge,
+                  { backgroundColor: statusObj.badgeBg },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.statusBadgeText,
+                    { color: statusObj.badgeText },
+                  ]}
+                >
+                  {statusObj.label}
+                </Text>
+              </View>
             </View>
           ) : (
             <View style={styles.statusGrid}>
@@ -230,7 +248,7 @@ export default function BookDetailScreen() {
                 <Ionicons
                   name={star <= rating ? "star" : "star-outline"}
                   size={28}
-                  color="#F59E0B"
+                  color="#E07A3F"
                 />
               </TouchableOpacity>
             ))}
@@ -249,6 +267,7 @@ export default function BookDetailScreen() {
             <TextInput
               style={[styles.input, styles.notesInput]}
               placeholder="Write your thoughts or notes..."
+              placeholderTextColor="#9A8C82"
               multiline
               value={notes}
               onChangeText={setNotes}
@@ -256,7 +275,6 @@ export default function BookDetailScreen() {
           )}
         </View>
 
-        {/* Edit-only Shelf Toggle & Save */}
         {isEditing && (
           <>
             <TouchableOpacity
@@ -266,7 +284,7 @@ export default function BookDetailScreen() {
               <Ionicons
                 name={onShelf ? "checkbox" : "square-outline"}
                 size={22}
-                color="#0F172A"
+                color="#E07A3F"
               />
               <Text style={styles.shelfToggleText}>
                 Show on Virtual Bookshelf
@@ -296,62 +314,79 @@ export default function BookDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F8FAFC" },
+  container: { flex: 1, backgroundColor: "#FAF5EE" },
   content: { padding: 16, paddingBottom: 48 },
+  headerEditBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "#E07A3F",
+    justifyContent: "center",
+    alignItems: "center",
+  },
   centered: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
+    backgroundColor: "#FAF5EE",
   },
-  notFoundText: { fontSize: 16, color: "#475569", marginBottom: 12 },
+  notFoundText: { fontSize: 16, color: "#7A6A60", marginBottom: 12 },
   smallBtn: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#E07A3F",
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 8,
+    borderRadius: 10,
   },
-  smallBtnText: { color: "#fff", fontWeight: "600" },
+  smallBtnText: { color: "#fff", fontWeight: "700" },
   heroRow: { flexDirection: "row", gap: 14, marginBottom: 16 },
   cover: {
     width: 90,
     height: 134,
-    borderRadius: 8,
-    backgroundColor: "#E2E8F0",
+    borderRadius: 10,
+    backgroundColor: "#EFE6DA",
   },
   coverPlaceholder: { justifyContent: "center", alignItems: "center" },
-  title: { fontSize: 20, fontWeight: "700", color: "#0F172A" },
-  author: { fontSize: 15, color: "#475569", marginTop: 4 },
-  meta: { fontSize: 13, color: "#64748B", marginTop: 6 },
+  title: { fontSize: 20, fontWeight: "800", color: "#2C221E" },
+  author: { fontSize: 15, color: "#5C4D44", marginTop: 4 },
+  meta: { fontSize: 13, color: "#8C7B70", marginTop: 6 },
   sectionCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#EADFD2",
     marginBottom: 12,
   },
   sectionLabel: {
     fontSize: 11,
     fontWeight: "700",
     letterSpacing: 0.6,
-    color: "#64748B",
+    color: "#8C7B70",
     marginBottom: 8,
   },
   readValueRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+  },
+  statusBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  statusBadgeText: {
+    fontSize: 13,
+    fontWeight: "700",
   },
   readValueText: {
     fontSize: 15,
-    fontWeight: "600",
-    color: "#0F172A",
+    fontWeight: "700",
+    color: "#2C221E",
   },
   pctText: {
     fontSize: 14,
-    fontWeight: "700",
-    color: "#0F172A",
+    fontWeight: "800",
+    color: "#E07A3F",
   },
   progressHeader: {
     flexDirection: "row",
@@ -361,43 +396,43 @@ const styles = StyleSheet.create({
   },
   statusGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   statusChip: {
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#F3E8D8",
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 18,
   },
-  statusChipActive: { backgroundColor: "#0F172A" },
-  statusChipText: { fontSize: 13, fontWeight: "500", color: "#334155" },
+  statusChipActive: { backgroundColor: "#E07A3F" },
+  statusChipText: { fontSize: 13, fontWeight: "600", color: "#5C4D44" },
   statusChipTextActive: { color: "#fff" },
   progressTrack: {
     height: 10,
-    backgroundColor: "#E2E8F0",
+    backgroundColor: "#EFE6DA",
     borderRadius: 6,
     overflow: "hidden",
     marginBottom: 10,
   },
-  progressFill: { height: "100%", backgroundColor: "#0F172A" },
-  smallLabel: { fontSize: 12, color: "#64748B", marginBottom: 4 },
+  progressFill: { height: "100%", backgroundColor: "#E07A3F" },
+  smallLabel: { fontSize: 12, color: "#7A6A60", marginBottom: 4 },
   rowGap: { flexDirection: "row", gap: 10, marginTop: 4 },
   input: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FAF5EE",
     borderWidth: 1,
-    borderColor: "#CBD5E1",
+    borderColor: "#E2D6C7",
     borderRadius: 10,
     padding: 10,
     fontSize: 15,
-    color: "#0F172A",
+    color: "#2C221E",
   },
   starsRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   ratingNum: {
     marginLeft: 6,
     fontSize: 15,
-    fontWeight: "700",
-    color: "#0F172A",
+    fontWeight: "800",
+    color: "#2C221E",
   },
   notesReadText: {
     fontSize: 14,
-    color: "#334155",
+    color: "#4A3E37",
     lineHeight: 21,
   },
   notesInput: { height: 100, textAlignVertical: "top" },
@@ -407,23 +442,23 @@ const styles = StyleSheet.create({
     gap: 8,
     marginVertical: 8,
   },
-  shelfToggleText: { fontSize: 14, fontWeight: "600", color: "#0F172A" },
+  shelfToggleText: { fontSize: 14, fontWeight: "700", color: "#2C221E" },
   primaryBtn: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#E07A3F",
     padding: 14,
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: "center",
     marginTop: 6,
   },
-  btnText: { color: "#fff", fontWeight: "600", fontSize: 15 },
+  btnText: { color: "#fff", fontWeight: "700", fontSize: 15 },
   deleteBtn: {
     marginTop: 18,
     padding: 13,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#FECACA",
-    backgroundColor: "#FEF2F2",
+    borderColor: "#F2C6C2",
+    backgroundColor: "#FDF2F1",
     alignItems: "center",
   },
-  deleteBtnText: { color: "#DC2626", fontWeight: "600", fontSize: 14 },
+  deleteBtnText: { color: "#B83B32", fontWeight: "700", fontSize: 14 },
 });

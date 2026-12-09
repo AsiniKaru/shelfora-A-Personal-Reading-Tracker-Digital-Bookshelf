@@ -104,7 +104,7 @@ export default function LibraryScreen() {
         </View>
         <TouchableOpacity
           style={styles.addBtn}
-          onPress={() => router.push("/add-book" as any)}
+          onPress={() => router.push("/addBook" as any)}
         >
           <Ionicons name="add" size={20} color="#fff" />
           <Text style={styles.addBtnText}>Add Book</Text>
