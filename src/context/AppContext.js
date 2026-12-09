@@ -1,1 +1,0 @@
-//Holds current user, auth actions (login, register, logout, reset password), books, reading sessions, and shelf settings
