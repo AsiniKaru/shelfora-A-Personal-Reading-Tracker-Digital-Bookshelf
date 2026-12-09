@@ -16,7 +16,7 @@ function RootNavigator() {
     if (!user && !inAuthGroup) {
       router.replace("/(auth)/login");
     } else if (user && inAuthGroup) {
-      router.replace("/(tabs)/index");
+      router.replace("/(tabs)/index" as any);
     }
   }, [user, authLoading, segments, router]);
 

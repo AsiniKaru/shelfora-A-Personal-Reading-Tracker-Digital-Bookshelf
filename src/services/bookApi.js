@@ -1,1 +1,0 @@
-//Fetches book metadata from Google Books API / Open Library

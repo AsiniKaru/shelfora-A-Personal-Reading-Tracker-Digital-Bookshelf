@@ -30,7 +30,7 @@ export default function RegisterScreen() {
     try {
       setSubmitting(true);
       await register(name, email, password);
-      router.replace("/(tabs)/index");
+      router.replace("/(tabs)/index" as any);
     } catch (err: any) {
       Alert.alert("Registration failed", err?.message || "Could not create account.");
     } finally {
