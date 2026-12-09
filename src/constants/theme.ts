@@ -3,6 +3,8 @@
  * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
  */
 
+//Holds your reading statuses (Want to Read, Currently Reading, Finished, Abandoned, On Hold), bookshelf themes (Minimalist, Soft Pastel, Dark Academia, Cottagecore), and colors
+
 import '@/global.css';
 
 import { Platform } from 'react-native';
