@@ -1,26 +1,27 @@
-//Holds current user, auth actions (login, register, logout, reset password), books, reading sessions, and shelf settings
-
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  signOut,
-  sendPasswordResetEmail,
   onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signOut,
   updateProfile,
   type User,
 } from "firebase/auth";
 import {
   collection,
   doc,
-  getDoc,
-  setDoc,
   addDoc,
   updateDoc,
   deleteDoc,
+  setDoc,
   onSnapshot,
-  query,
-  orderBy,
   serverTimestamp,
 } from "firebase/firestore";
 import { auth, db } from "../config/firebase";
@@ -32,7 +33,6 @@ import type {
 
 export interface BookItem {
   id: string;
-  bookId: string;
   title: string;
   author: string;
   coverImage: string;
@@ -40,213 +40,196 @@ export interface BookItem {
   genre: string;
   isbn: string;
   publicationYear: string;
+  totalPages: number;
+  currentPage: number;
   status: ReadingStatusKey;
   rating: number;
   notes: string;
-  startDate: string | null;
-  finishDate: string | null;
-  totalPages: number;
-  currentPage: number;
   isFavourite: boolean;
   onShelf: boolean;
+  startDate?: string | null;
+  finishDate?: string | null;
+  createdAt?: any;
 }
 
-export interface ReadingSession {
+export interface ReadingSessionItem {
   id: string;
-  sessionId: string;
   bookId: string;
   bookTitle: string;
-  date: string;
-  duration: number;
+  date: string; // YYYY-MM-DD
+  duration: number; // minutes
   pagesRead: number;
   notes: string;
+  createdAt?: any;
 }
 
 export interface ShelfSettings {
   layout: ShelfModeKey;
   theme: ShelfThemeKey;
   selectedDecorations: string[];
+  shelfOrder: string[];
 }
 
-export interface UserProfile {
-  userId: string;
+export interface UserProfileData {
   name: string;
   email: string;
-  profileImage: string;
   yearlyGoal: number;
 }
 
 interface AppContextValue {
   user: User | null;
-  profile: UserProfile | null;
-  books: BookItem[];
-  readingSessions: ReadingSession[];
-  shelfSettings: ShelfSettings;
   authLoading: boolean;
-  dataLoading: boolean;
-  register: (name: string, email: string, password: string) => Promise<User>;
-  login: (email: string, password: string) => Promise<unknown>;
-  logout: () => Promise<void>;
+  profile: UserProfileData | null;
+  books: BookItem[];
+  readingSessions: ReadingSessionItem[];
+  shelfSettings: ShelfSettings;
+  login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
-  updateUserProfile: (updates: Partial<UserProfile>) => Promise<void>;
-  addBook: (bookData: Partial<BookItem>) => Promise<void>;
+  logout: () => Promise<void>;
+  updateUserProfile: (data: Partial<UserProfileData>) => Promise<void>;
+  addBook: (
+    book: Omit<BookItem, "id" | "createdAt">
+  ) => Promise<string | undefined>;
   updateBook: (bookId: string, updates: Partial<BookItem>) => Promise<void>;
   deleteBook: (bookId: string) => Promise<void>;
-  addReadingSession: (sessionData: Partial<ReadingSession>) => Promise<void>;
+  addReadingSession: (
+    session: Omit<ReadingSessionItem, "id" | "createdAt">
+  ) => Promise<void>;
   deleteReadingSession: (sessionId: string) => Promise<void>;
   updateShelfSettings: (updates: Partial<ShelfSettings>) => Promise<void>;
+  updateShelfOrder: (orderedIds: string[]) => Promise<void>;
 }
-
-const AppContext = createContext<AppContextValue | null>(null);
 
 const DEFAULT_SHELF_SETTINGS: ShelfSettings = {
   layout: "cover",
   theme: "minimalist",
-  selectedDecorations: [],
+  selectedDecorations: ["plant"],
+  shelfOrder: [],
 };
+
+const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [profile, setProfile] = useState<UserProfileData | null>(null);
   const [books, setBooks] = useState<BookItem[]>([]);
-  const [readingSessions, setReadingSessions] = useState<ReadingSession[]>([]);
+  const [readingSessions, setReadingSessions] = useState<ReadingSessionItem[]>(
+    []
+  );
   const [shelfSettings, setShelfSettings] = useState<ShelfSettings>(
     DEFAULT_SHELF_SETTINGS
   );
-  const [authLoading, setAuthLoading] = useState(true);
-  const [dataLoading, setDataLoading] = useState(false);
 
   useEffect(() => {
-    const unsubAuth = onAuthStateChanged(auth, async (firebaseUser) => {
-      setUser(firebaseUser);
+    const unsubAuth = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setAuthLoading(false);
 
-      if (firebaseUser) {
-        const userRef = doc(db, "users", firebaseUser.uid);
-        const snap = await getDoc(userRef);
-
-        if (!snap.exists()) {
-          const initialProfile: UserProfile = {
-            userId: firebaseUser.uid,
-            name:
-              firebaseUser.displayName ||
-              firebaseUser.email?.split("@")[0] ||
-              "Reader",
-            email: firebaseUser.email || "",
-            profileImage: "",
-            yearlyGoal: 20,
-          };
-          await setDoc(userRef, {
-            ...initialProfile,
-            createdAt: serverTimestamp(),
-          });
-          setProfile(initialProfile);
-        } else {
-          const data = snap.data() as Partial<UserProfile>;
-          setProfile({
-            userId: firebaseUser.uid,
-            name: data.name || firebaseUser.email?.split("@")[0] || "Reader",
-            email: data.email || firebaseUser.email || "",
-            profileImage: data.profileImage || "",
-            yearlyGoal: data.yearlyGoal ?? 20,
-          });
-        }
-      } else {
+      if (!currentUser) {
         setProfile(null);
         setBooks([]);
         setReadingSessions([]);
         setShelfSettings(DEFAULT_SHELF_SETTINGS);
       }
-
-      setAuthLoading(false);
     });
-
     return unsubAuth;
   }, []);
 
   useEffect(() => {
     if (!user?.uid) return;
 
-    setDataLoading(true);
-    const uid = user.uid;
+    const userDocRef = doc(db, "users", user.uid);
+    const unsubUser = onSnapshot(userDocRef, (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        setProfile({
+          name: data.name || user.displayName || "Reader",
+          email: data.email || user.email || "",
+          yearlyGoal: Number(data.yearlyGoal) || 20,
+        });
+        const incomingShelf = data.shelfSettings || {};
+        setShelfSettings({
+          layout: incomingShelf.layout || "cover",
+          theme: incomingShelf.theme || "minimalist",
+          selectedDecorations: Array.isArray(incomingShelf.selectedDecorations)
+            ? incomingShelf.selectedDecorations
+            : ["plant"],
+          shelfOrder: Array.isArray(incomingShelf.shelfOrder)
+            ? incomingShelf.shelfOrder
+            : [],
+        });
+      } else {
+        setProfile({
+          name: user.displayName || "Reader",
+          email: user.email || "",
+          yearlyGoal: 20,
+        });
+      }
+    });
 
-    const booksQuery = query(
-      collection(db, "users", uid, "books"),
-      orderBy("createdAt", "desc")
-    );
-    const unsubBooks = onSnapshot(booksQuery, (snapshot) => {
-      const list: BookItem[] = snapshot.docs.map((d) => {
-        const raw = d.data() as Partial<BookItem>;
+    const booksColRef = collection(db, "users", user.uid, "books");
+    const unsubBooks = onSnapshot(booksColRef, (snap) => {
+      const list: BookItem[] = snap.docs.map((d) => {
+        const raw = d.data();
         return {
           id: d.id,
-          bookId: d.id,
-          title: raw.title || "Untitled Book",
+          title: raw.title || "Untitled",
           author: raw.author || "Unknown Author",
           coverImage: raw.coverImage || "",
           description: raw.description || "",
           genre: raw.genre || "General",
           isbn: raw.isbn || "",
           publicationYear: raw.publicationYear || "",
+          totalPages: Number(raw.totalPages) || 0,
+          currentPage: Number(raw.currentPage) || 0,
           status: raw.status || "want_to_read",
           rating: Number(raw.rating) || 0,
           notes: raw.notes || "",
-          startDate: raw.startDate ?? null,
-          finishDate: raw.finishDate ?? null,
-          totalPages: Number(raw.totalPages) || 0,
-          currentPage: Number(raw.currentPage) || 0,
           isFavourite: Boolean(raw.isFavourite),
           onShelf: raw.onShelf !== undefined ? Boolean(raw.onShelf) : true,
+          startDate: raw.startDate || null,
+          finishDate: raw.finishDate || null,
+          createdAt: raw.createdAt || null,
         };
       });
       setBooks(list);
-      setDataLoading(false);
     });
 
-    const sessionsQuery = query(
-      collection(db, "users", uid, "readingSessions"),
-      orderBy("date", "desc")
+    const sessionsColRef = collection(
+      db,
+      "users",
+      user.uid,
+      "readingSessions"
     );
-    const unsubSessions = onSnapshot(sessionsQuery, (snapshot) => {
-      const list: ReadingSession[] = snapshot.docs.map((d) => {
-        const raw = d.data() as Partial<ReadingSession>;
+    const unsubSessions = onSnapshot(sessionsColRef, (snap) => {
+      const list: ReadingSessionItem[] = snap.docs.map((d) => {
+        const raw = d.data();
         return {
           id: d.id,
-          sessionId: d.id,
           bookId: raw.bookId || "",
-          bookTitle: raw.bookTitle || "",
+          bookTitle: raw.bookTitle || "Reading Session",
           date: raw.date || "",
           duration: Number(raw.duration) || 0,
           pagesRead: Number(raw.pagesRead) || 0,
           notes: raw.notes || "",
+          createdAt: raw.createdAt || null,
         };
       });
       setReadingSessions(list);
     });
 
-    const shelfRef = doc(db, "users", uid, "shelfSettings", "default");
-    const unsubShelf = onSnapshot(shelfRef, (snap) => {
-      if (snap.exists()) {
-        const raw = snap.data() as Partial<ShelfSettings>;
-        setShelfSettings({
-          layout: raw.layout || "cover",
-          theme: raw.theme || "minimalist",
-          selectedDecorations: Array.isArray(raw.selectedDecorations)
-            ? raw.selectedDecorations
-            : [],
-        });
-      } else {
-        setDoc(shelfRef, {
-          ...DEFAULT_SHELF_SETTINGS,
-          updatedAt: serverTimestamp(),
-        });
-      }
-    });
-
     return () => {
+      unsubUser();
       unsubBooks();
       unsubSessions();
-      unsubShelf();
     };
-  }, [user?.uid]);
+  }, [user?.uid, user?.displayName, user?.email]);
+
+  const login = async (email: string, password: string) => {
+    await signInWithEmailAndPassword(auth, email.trim(), password);
+  };
 
   const register = async (name: string, email: string, password: string) => {
     const cred = await createUserWithEmailAndPassword(
@@ -254,92 +237,64 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       email.trim(),
       password
     );
-    const cleanName = name.trim() || email.split("@")[0];
-    await updateProfile(cred.user, { displayName: cleanName });
-
-    const profileData: UserProfile = {
-      userId: cred.user.uid,
-      name: cleanName,
-      email: email.trim(),
-      profileImage: "",
-      yearlyGoal: 20,
-    };
-
+    await updateProfile(cred.user, { displayName: name.trim() });
     await setDoc(
       doc(db, "users", cred.user.uid),
-      { ...profileData, createdAt: serverTimestamp() },
+      {
+        name: name.trim(),
+        email: email.trim(),
+        yearlyGoal: 20,
+        shelfSettings: DEFAULT_SHELF_SETTINGS,
+        createdAt: serverTimestamp(),
+      },
       { merge: true }
     );
-    setProfile(profileData);
-    return cred.user;
   };
 
-  const login = (email: string, password: string) =>
-    signInWithEmailAndPassword(auth, email.trim(), password);
+  const resetPassword = async (email: string) => {
+    await sendPasswordResetEmail(auth, email.trim());
+  };
 
-  const logout = () => signOut(auth);
+  const logout = async () => {
+    await signOut(auth);
+  };
 
-  const resetPassword = (email: string) =>
-    sendPasswordResetEmail(auth, email.trim());
-
-  const updateUserProfile = async (updates: Partial<UserProfile>) => {
+  const updateUserProfile = async (updates: Partial<UserProfileData>) => {
     if (!user?.uid) return;
     await setDoc(doc(db, "users", user.uid), updates, { merge: true });
-    setProfile((prev) => (prev ? { ...prev, ...updates } : prev));
   };
 
-  const addBook = async (bookData: Partial<BookItem>) => {
-    if (!user?.uid) throw new Error("Not authenticated");
-    await addDoc(collection(db, "users", user.uid, "books"), {
-      title: bookData.title?.trim() || "Untitled Book",
-      author: bookData.author?.trim() || "Unknown Author",
-      coverImage: bookData.coverImage || "",
-      description: bookData.description || "",
-      genre: bookData.genre || "General",
-      isbn: bookData.isbn || "",
-      publicationYear: bookData.publicationYear || "",
-      status: bookData.status || "want_to_read",
-      rating: Number(bookData.rating) || 0,
-      notes: bookData.notes || "",
-      startDate: bookData.startDate ?? null,
-      finishDate: bookData.finishDate ?? null,
-      totalPages: Number(bookData.totalPages) || 0,
-      currentPage: Number(bookData.currentPage) || 0,
-      isFavourite: Boolean(bookData.isFavourite),
-      onShelf: bookData.onShelf !== undefined ? Boolean(bookData.onShelf) : true,
+  const addBook = async (book: Omit<BookItem, "id" | "createdAt">) => {
+    if (!user?.uid) return undefined;
+    const docRef = await addDoc(collection(db, "users", user.uid, "books"), {
+      ...book,
       createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
     });
+    return docRef.id;
   };
 
   const updateBook = async (bookId: string, updates: Partial<BookItem>) => {
-    if (!user?.uid || !bookId) return;
-    await updateDoc(doc(db, "users", user.uid, "books", bookId), {
-      ...updates,
-      updatedAt: serverTimestamp(),
-    });
+    if (!user?.uid) return;
+    await updateDoc(doc(db, "users", user.uid, "books", bookId), updates);
   };
 
   const deleteBook = async (bookId: string) => {
-    if (!user?.uid || !bookId) return;
+    if (!user?.uid) return;
     await deleteDoc(doc(db, "users", user.uid, "books", bookId));
   };
 
-  const addReadingSession = async (sessionData: Partial<ReadingSession>) => {
-    if (!user?.uid) throw new Error("Not authenticated");
+  const addReadingSession = async (
+    session: Omit<ReadingSessionItem, "id" | "createdAt">
+  ) => {
+    if (!user?.uid) return;
     await addDoc(collection(db, "users", user.uid, "readingSessions"), {
-      bookId: sessionData.bookId || "",
-      bookTitle: sessionData.bookTitle || "",
-      date: sessionData.date || "",
-      duration: Number(sessionData.duration) || 0,
-      pagesRead: Number(sessionData.pagesRead) || 0,
-      notes: sessionData.notes || "",
+      ...session,
       createdAt: serverTimestamp(),
     });
   };
 
   const deleteReadingSession = async (sessionId: string) => {
-    if (!user?.uid || !sessionId) return;
+    if (!user?.uid) return;
     await deleteDoc(
       doc(db, "users", user.uid, "readingSessions", sessionId)
     );
@@ -347,39 +302,47 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateShelfSettings = async (updates: Partial<ShelfSettings>) => {
     if (!user?.uid) return;
+    const nextSettings: ShelfSettings = {
+      ...shelfSettings,
+      ...updates,
+    };
+    setShelfSettings(nextSettings);
     await setDoc(
-      doc(db, "users", user.uid, "shelfSettings", "default"),
-      { ...updates, updatedAt: serverTimestamp() },
+      doc(db, "users", user.uid),
+      { shelfSettings: nextSettings },
       { merge: true }
     );
   };
 
-  return (
-    <AppContext.Provider
-      value={{
-        user,
-        profile,
-        books,
-        readingSessions,
-        shelfSettings,
-        authLoading,
-        dataLoading,
-        register,
-        login,
-        logout,
-        resetPassword,
-        updateUserProfile,
-        addBook,
-        updateBook,
-        deleteBook,
-        addReadingSession,
-        deleteReadingSession,
-        updateShelfSettings,
-      }}
-    >
-      {children}
-    </AppContext.Provider>
+  const updateShelfOrder = async (orderedIds: string[]) => {
+    await updateShelfSettings({ shelfOrder: orderedIds });
+  };
+
+  const value = useMemo(
+    () => ({
+      user,
+      authLoading,
+      profile,
+      books,
+      readingSessions,
+      shelfSettings,
+      login,
+      register,
+      resetPassword,
+      logout,
+      updateUserProfile,
+      addBook,
+      updateBook,
+      deleteBook,
+      addReadingSession,
+      deleteReadingSession,
+      updateShelfSettings,
+      updateShelfOrder,
+    }),
+    [user, authLoading, profile, books, readingSessions, shelfSettings]
   );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
 export function useApp() {
