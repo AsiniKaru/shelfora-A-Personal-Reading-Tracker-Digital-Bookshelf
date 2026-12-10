@@ -103,8 +103,8 @@ interface AppContextValue {
 
 const DEFAULT_SHELF_SETTINGS: ShelfSettings = {
   layout: "cover",
-  theme: "minimalist",
-  selectedDecorations: ["plant"],
+  theme: "warm_parchment",
+  selectedDecorations: ["pink_tulips"],
   shelfOrder: [],
 };
 

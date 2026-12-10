@@ -11,33 +11,43 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useRouter, Stack } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 import { useApp } from "../src/context/AppContext";
 import {
   READING_STATUSES,
   type ReadingStatusKey,
 } from "../src/constants/options";
-import {
-  searchBooksOnline,
-  type ExternalBookResult,
-} from "../src/services/bookSearch";
+import { uploadCoverToCloudinary } from "../src/services/cloudinaryUpload";
+
+interface ExternalBookResult {
+  externalId: string;
+  title: string;
+  author: string;
+  coverImage: string;
+  description: string;
+  genre: string;
+  isbn: string;
+  publicationYear: string;
+  totalPages: number;
+}
 
 export default function AddBookScreen() {
   const router = useRouter();
   const { addBook } = useApp();
 
-  const [mode, setMode] = useState<"search" | "manual">("search");
+  const [mode, setMode] = useState<"search" | "manual">("manual");
 
-  // Search state
+  // Search API state
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<ExternalBookResult[]>([]);
   const [addingId, setAddingId] = useState<string | null>(null);
 
-  // Manual form state
+  // Manual entry state
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
-  const [coverImage, setCoverImage] = useState("");
+  const [pickedImageUri, setPickedImageUri] = useState("");
   const [genre, setGenre] = useState("Fiction");
   const [totalPages, setTotalPages] = useState("250");
   const [status, setStatus] = useState<ReadingStatusKey>("want_to_read");
@@ -51,19 +61,43 @@ export default function AddBookScreen() {
     }
     try {
       setSearching(true);
-      const found = await searchBooksOnline(query);
-      setResults(found);
-      if (found.length === 0) {
-        Alert.alert(
-          "No results",
-          "No books matched your search. You can switch to Manual Entry to add it."
-        );
+      const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(
+        query.trim()
+      )}&limit=15`;
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`Search failed (${response.status})`);
       }
+      const data = await response.json();
+      const docs = Array.isArray(data?.docs) ? data.docs : [];
+      const mapped: ExternalBookResult[] = docs.map((item: any, idx: number) => ({
+        externalId: String(item.key || `ol-${idx}`),
+        title: String(item.title || "Untitled"),
+        author: Array.isArray(item.author_name)
+          ? item.author_name.join(", ")
+          : "Unknown Author",
+        coverImage: item.cover_i
+          ? `https://covers.openlibrary.org/b/id/${item.cover_i}-M.jpg`
+          : "",
+        description: item.first_sentence?.[0]
+          ? String(item.first_sentence[0])
+          : "",
+        genre:
+          Array.isArray(item.subject) && item.subject[0]
+            ? String(item.subject[0]).slice(0, 28)
+            : "General",
+        isbn:
+          Array.isArray(item.isbn) && item.isbn[0]
+            ? String(item.isbn[0])
+            : "",
+        publicationYear: item.first_publish_year
+          ? String(item.first_publish_year)
+          : "",
+        totalPages: Number(item.number_of_pages_median) || 200,
+      }));
+      setResults(mapped);
     } catch (err: any) {
-      Alert.alert(
-        "Search Error",
-        err?.message || "Could not fetch books. Check your internet connection."
-      );
+      Alert.alert("Search Error", err?.message || "Could not search books.");
     } finally {
       setSearching(false);
     }
@@ -88,26 +122,63 @@ export default function AddBookScreen() {
         isFavourite: false,
         onShelf: true,
       });
-      Alert.alert("Added!", `"${item.title}" added to your library and shelf.`);
+      Alert.alert("Added to Shelfora", `"${item.title}" is now on your shelf.`);
       router.back();
     } catch (err: any) {
-      Alert.alert("Error", err?.message || "Could not save book.");
+      Alert.alert("Error", err?.message || "Could not add book.");
     } finally {
       setAddingId(null);
     }
   };
 
+  const handlePickFromGallery = async () => {
+    try {
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert(
+          "Gallery Permission Needed",
+          "Please allow photo library access in your phone settings to pick a book cover."
+        );
+        return;
+      }
+
+      const pickerResult = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [2, 3],
+        quality: 0.8,
+      });
+
+      if (!pickerResult.canceled && pickerResult.assets?.[0]?.uri) {
+        setPickedImageUri(pickerResult.assets[0].uri);
+      }
+    } catch (err: any) {
+      Alert.alert(
+        "Gallery Error",
+        err?.message || "Could not open photo gallery."
+      );
+    }
+  };
+
   const handleSaveManualBook = async () => {
     if (!title.trim()) {
-      Alert.alert("Title required", "Please enter the book title.");
+      Alert.alert("Title Required", "Please enter a book title.");
       return;
     }
+
     try {
       setSavingManual(true);
+      let uploadedCoverUrl = "";
+
+      if (pickedImageUri) {
+        uploadedCoverUrl = await uploadCoverToCloudinary(pickedImageUri);
+      }
+
       await addBook({
         title: title.trim(),
         author: author.trim() || "Unknown Author",
-        coverImage: coverImage.trim(),
+        coverImage: uploadedCoverUrl,
         description: "",
         genre: genre.trim() || "General",
         isbn: "",
@@ -120,10 +191,17 @@ export default function AddBookScreen() {
         isFavourite: false,
         onShelf: true,
       });
-      Alert.alert("Saved!", `"${title.trim()}" added to your bookshelf.`);
+
+      Alert.alert(
+        "Added to Shelfora",
+        `"${title.trim()}" has been added to your Shelfora shelf.`
+      );
       router.back();
     } catch (err: any) {
-      Alert.alert("Error", err?.message || "Could not add book manually.");
+      Alert.alert(
+        "Could Not Add Book",
+        err?.message || "Something went wrong while saving your book."
+      );
     } finally {
       setSavingManual(false);
     }
@@ -133,34 +211,17 @@ export default function AddBookScreen() {
     <>
       <Stack.Screen
         options={{
-          title: "Add a Book",
+          headerShown: true,
+          title: "Add to Shelfora",
           headerStyle: { backgroundColor: "#FAF5EE" },
           headerTintColor: "#2C221E",
+          headerTitleStyle: { fontWeight: "800", fontSize: 18 },
         }}
       />
 
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-        {/* Mode Switch Tabs */}
+        {/* Mode Switcher */}
         <View style={styles.switchRow}>
-          <TouchableOpacity
-            style={[styles.switchTab, mode === "search" && styles.switchTabActive]}
-            onPress={() => setMode("search")}
-          >
-            <Ionicons
-              name="search"
-              size={16}
-              color={mode === "search" ? "#FFFFFF" : "#5C4D44"}
-            />
-            <Text
-              style={[
-                styles.switchText,
-                mode === "search" && styles.switchTextActive,
-              ]}
-            >
-              Search Books
-            </Text>
-          </TouchableOpacity>
-
           <TouchableOpacity
             style={[styles.switchTab, mode === "manual" && styles.switchTabActive]}
             onPress={() => setMode("manual")}
@@ -176,12 +237,160 @@ export default function AddBookScreen() {
                 mode === "manual" && styles.switchTextActive,
               ]}
             >
-              Manual Entry
+              Manual Add
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.switchTab, mode === "search" && styles.switchTabActive]}
+            onPress={() => setMode("search")}
+          >
+            <Ionicons
+              name="search"
+              size={16}
+              color={mode === "search" ? "#FFFFFF" : "#5C4D44"}
+            />
+            <Text
+              style={[
+                styles.switchText,
+                mode === "search" && styles.switchTextActive,
+              ]}
+            >
+              Search API
             </Text>
           </TouchableOpacity>
         </View>
 
-        {mode === "search" ? (
+        {mode === "manual" ? (
+          <View style={styles.formCard}>
+            {/* Book Cover Picker from Gallery */}
+            <Text style={styles.label}>Book Cover Photo</Text>
+            <View style={styles.coverPickerRow}>
+              {pickedImageUri ? (
+                <Image
+                  source={{ uri: pickedImageUri }}
+                  style={styles.coverPreview}
+                />
+              ) : (
+                <View style={[styles.coverPreview, styles.coverEmptyBox]}>
+                  <Ionicons name="image-outline" size={28} color="#8D6346" />
+                  <Text style={styles.coverEmptyText}>No Cover</Text>
+                </View>
+              )}
+
+              <View style={{ flex: 1, gap: 8 }}>
+                <TouchableOpacity
+                  style={styles.galleryBtn}
+                  onPress={handlePickFromGallery}
+                >
+                  <Ionicons name="images-outline" size={18} color="#FFFFFF" />
+                  <Text style={styles.galleryBtnText}>
+                    {pickedImageUri ? "Change Photo" : "Choose from Gallery"}
+                  </Text>
+                </TouchableOpacity>
+
+                {pickedImageUri ? (
+                  <TouchableOpacity
+                    style={styles.removePhotoBtn}
+                    onPress={() => setPickedImageUri("")}
+                  >
+                    <Text style={styles.removePhotoText}>Remove Photo</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <Text style={styles.helperHint}>
+                    Uploads to Cloudinary and displays on your Shelfora shelf.
+                  </Text>
+                )}
+              </View>
+            </View>
+
+            <Text style={styles.label}>Book Title *</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g., The Secret History"
+              placeholderTextColor="#9A8C82"
+              value={title}
+              onChangeText={setTitle}
+            />
+
+            <Text style={styles.label}>Author</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g., Donna Tartt"
+              placeholderTextColor="#9A8C82"
+              value={author}
+              onChangeText={setAuthor}
+            />
+
+            <View style={styles.twoCol}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>Genre</Text>
+                <TextInput
+                  style={styles.input}
+                  value={genre}
+                  onChangeText={setGenre}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>Total Pages</Text>
+                <TextInput
+                  style={styles.input}
+                  keyboardType="numeric"
+                  value={totalPages}
+                  onChangeText={setTotalPages}
+                />
+              </View>
+            </View>
+
+            <Text style={styles.label}>Reading Status</Text>
+            <View style={styles.statusRow}>
+              {READING_STATUSES.map((st) => {
+                const active = status === st.key;
+                return (
+                  <TouchableOpacity
+                    key={st.key}
+                    style={[
+                      styles.statusPill,
+                      active && styles.statusPillActive,
+                    ]}
+                    onPress={() => setStatus(st.key)}
+                  >
+                    <Text
+                      style={[
+                        styles.statusPillText,
+                        active && styles.statusPillTextActive,
+                      ]}
+                    >
+                      {st.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={styles.label}>Personal Note (optional)</Text>
+            <TextInput
+              style={[styles.input, { height: 82, textAlignVertical: "top" }]}
+              multiline
+              placeholder="Add a reading note..."
+              placeholderTextColor="#9A8C82"
+              value={notes}
+              onChangeText={setNotes}
+            />
+
+            <TouchableOpacity
+              style={styles.saveBtn}
+              onPress={handleSaveManualBook}
+              disabled={savingManual}
+            >
+              {savingManual ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.saveBtnText}>Add Book to Shelfora</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        ) : (
           <>
             <View style={styles.searchBoxRow}>
               <TextInput
@@ -214,8 +423,8 @@ export default function AddBookScreen() {
                     style={styles.resultCover}
                   />
                 ) : (
-                  <View style={[styles.resultCover, styles.coverFallback]}>
-                    <Ionicons name="book" size={22} color="#8D6346" />
+                  <View style={[styles.resultCover, styles.coverEmptyBox]}>
+                    <Ionicons name="book" size={20} color="#8D6346" />
                   </View>
                 )}
 
@@ -246,101 +455,6 @@ export default function AddBookScreen() {
               </View>
             ))}
           </>
-        ) : (
-          <View style={styles.formCard}>
-            <Text style={styles.label}>Book Title *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g., The Secret History"
-              placeholderTextColor="#9A8C82"
-              value={title}
-              onChangeText={setTitle}
-            />
-
-            <Text style={styles.label}>Author</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g., Donna Tartt"
-              placeholderTextColor="#9A8C82"
-              value={author}
-              onChangeText={setAuthor}
-            />
-
-            <Text style={styles.label}>Cover Image URL (optional)</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="https://..."
-              placeholderTextColor="#9A8C82"
-              autoCapitalize="none"
-              value={coverImage}
-              onChangeText={setCoverImage}
-            />
-
-            <View style={styles.twoCol}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>Genre</Text>
-                <TextInput
-                  style={styles.input}
-                  value={genre}
-                  onChangeText={setGenre}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>Total Pages</Text>
-                <TextInput
-                  style={styles.input}
-                  keyboardType="numeric"
-                  value={totalPages}
-                  onChangeText={setTotalPages}
-                />
-              </View>
-            </View>
-
-            <Text style={styles.label}>Reading Status</Text>
-            <View style={styles.statusRow}>
-              {READING_STATUSES.map((st) => {
-                const active = status === st.key;
-                return (
-                  <TouchableOpacity
-                    key={st.key}
-                    style={[styles.statusPill, active && styles.statusPillActive]}
-                    onPress={() => setStatus(st.key)}
-                  >
-                    <Text
-                      style={[
-                        styles.statusPillText,
-                        active && styles.statusPillTextActive,
-                      ]}
-                    >
-                      {st.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <Text style={styles.label}>Personal Note (optional)</Text>
-            <TextInput
-              style={[styles.input, { height: 80, textAlignVertical: "top" }]}
-              multiline
-              placeholder="Add a quick note..."
-              placeholderTextColor="#9A8C82"
-              value={notes}
-              onChangeText={setNotes}
-            />
-
-            <TouchableOpacity
-              style={styles.saveBtn}
-              onPress={handleSaveManualBook}
-              disabled={savingManual}
-            >
-              {savingManual ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.saveBtnText}>Save Book to Shelf</Text>
-              )}
-            </TouchableOpacity>
-          </View>
         )}
       </ScrollView>
     </>
@@ -369,6 +483,104 @@ const styles = StyleSheet.create({
   switchTabActive: { backgroundColor: "#E07A3F" },
   switchText: { fontSize: 13, fontWeight: "700", color: "#5C4D44" },
   switchTextActive: { color: "#FFFFFF" },
+  formCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: "#EADFD2",
+  },
+  label: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#5C4D44",
+    marginBottom: 6,
+    marginTop: 10,
+  },
+  coverPickerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    marginBottom: 4,
+  },
+  coverPreview: {
+    width: 78,
+    height: 114,
+    borderRadius: 8,
+    backgroundColor: "#FAF5EE",
+  },
+  coverEmptyBox: {
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: "#D5C5B3",
+  },
+  coverEmptyText: {
+    fontSize: 10,
+    color: "#8C7B70",
+    marginTop: 4,
+    fontWeight: "600",
+  },
+  galleryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#62664B",
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+  },
+  galleryBtnText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+    fontSize: 13,
+  },
+  removePhotoBtn: {
+    alignSelf: "flex-start",
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+  },
+  removePhotoText: {
+    color: "#B83B32",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  helperHint: {
+    fontSize: 11.5,
+    color: "#7A6A60",
+    lineHeight: 16,
+  },
+  input: {
+    backgroundColor: "#FAF5EE",
+    borderWidth: 1,
+    borderColor: "#E2D6C7",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: "#2C221E",
+  },
+  twoCol: { flexDirection: "row", gap: 10 },
+  statusRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2 },
+  statusPill: {
+    backgroundColor: "#F3E8D8",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  statusPillActive: { backgroundColor: "#E07A3F" },
+  statusPillText: { fontSize: 12, fontWeight: "600", color: "#5C4D44" },
+  statusPillTextActive: { color: "#FFFFFF" },
+  saveBtn: {
+    backgroundColor: "#E07A3F",
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: "center",
+    marginTop: 18,
+  },
+  saveBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 15 },
   searchBoxRow: { flexDirection: "row", gap: 8, marginBottom: 14 },
   searchInput: {
     flex: 1,
@@ -405,7 +617,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: "#F3E8D8",
   },
-  coverFallback: { justifyContent: "center", alignItems: "center" },
   resultTitle: { fontSize: 14, fontWeight: "700", color: "#2C221E" },
   resultAuthor: { fontSize: 12, color: "#7A6A60", marginTop: 2 },
   resultMeta: { fontSize: 11, color: "#9A8C82", marginTop: 3 },
@@ -416,47 +627,4 @@ const styles = StyleSheet.create({
     borderRadius: 9,
   },
   addChipText: { color: "#FFFFFF", fontWeight: "700", fontSize: 12 },
-  formCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: "#EADFD2",
-  },
-  label: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#5C4D44",
-    marginBottom: 5,
-    marginTop: 8,
-  },
-  input: {
-    backgroundColor: "#FAF5EE",
-    borderWidth: 1,
-    borderColor: "#E2D6C7",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: "#2C221E",
-  },
-  twoCol: { flexDirection: "row", gap: 10 },
-  statusRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2 },
-  statusPill: {
-    backgroundColor: "#F3E8D8",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  statusPillActive: { backgroundColor: "#E07A3F" },
-  statusPillText: { fontSize: 12, fontWeight: "600", color: "#5C4D44" },
-  statusPillTextActive: { color: "#FFFFFF" },
-  saveBtn: {
-    backgroundColor: "#E07A3F",
-    paddingVertical: 13,
-    borderRadius: 11,
-    alignItems: "center",
-    marginTop: 16,
-  },
-  saveBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 15 },
 });
