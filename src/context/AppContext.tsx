@@ -31,25 +31,26 @@ import type {
   ShelfThemeKey,
 } from "../constants/options";
 
+// Inside BookItem interface:
 export interface BookItem {
   id: string;
   title: string;
   author: string;
-  coverImage: string;
-  description: string;
-  genre: string;
-  isbn: string;
-  publicationYear: string;
+  coverImage?: string;
+  description?: string;
+  genre?: string;
+  isbn?: string;
+  publicationYear?: string;
   totalPages: number;
   currentPage: number;
   status: ReadingStatusKey;
   rating: number;
-  notes: string;
+  notes?: string;
   isFavourite: boolean;
-  onShelf: boolean;
+  onShelf?: boolean;
+  shelfId?: string;
   startDate?: string | null;
   finishDate?: string | null;
-  createdAt?: any;
 }
 
 export interface ReadingSessionItem {
@@ -273,10 +274,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return docRef.id;
   };
 
-  const updateBook = async (bookId: string, updates: Partial<BookItem>) => {
-    if (!user?.uid) return;
-    await updateDoc(doc(db, "users", user.uid, "books", bookId), updates);
-  };
+  const updateBook = async (bookId: string, patch: Partial<BookItem>) => {
+  if (!user) return;
+
+  const cleanPatch: Record<string, any> = { ...patch };
+  if (patch.shelfId !== undefined) {
+    cleanPatch.shelfId = patch.shelfId;
+  }
+  if (patch.onShelf !== undefined) {
+    cleanPatch.onShelf = patch.onShelf;
+  }
+
+  // Update local state immediately so UI reflects changes right away
+  setBooks((prev) =>
+    prev.map((item) =>
+      item.id === bookId ? { ...item, ...cleanPatch } : item
+    )
+  );
+
+  const bookRef = doc(db, "users", user.uid, "books", bookId);
+  await setDoc(bookRef, cleanPatch, { merge: true });
+};
 
   const deleteBook = async (bookId: string) => {
     if (!user?.uid) return;

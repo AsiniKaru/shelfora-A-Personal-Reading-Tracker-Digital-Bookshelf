@@ -48,6 +48,9 @@ export default function AddBookScreen() {
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
   const [pickedImageUri, setPickedImageUri] = useState("");
+  const [pickedImageBase64, setPickedImageBase64] = useState<string | null>(
+    null
+  );
   const [genre, setGenre] = useState("Fiction");
   const [totalPages, setTotalPages] = useState("250");
   const [status, setStatus] = useState<ReadingStatusKey>("want_to_read");
@@ -132,32 +135,27 @@ export default function AddBookScreen() {
   };
 
   const handlePickFromGallery = async () => {
-    try {
-      const permission =
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert(
-          "Gallery Permission Needed",
-          "Please allow photo library access in your phone settings to pick a book cover."
-        );
-        return;
-      }
-
-      const pickerResult = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
-        aspect: [2, 3],
-        quality: 0.8,
-      });
-
-      if (!pickerResult.canceled && pickerResult.assets?.[0]?.uri) {
-        setPickedImageUri(pickerResult.assets[0].uri);
-      }
-    } catch (err: any) {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
       Alert.alert(
-        "Gallery Error",
-        err?.message || "Could not open photo gallery."
+        "Gallery Permission Needed",
+        "Please allow photo library access in your phone settings to pick a book cover."
       );
+      return;
+    }
+
+    const pickerResult = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [2, 3],
+      quality: 0.7,
+      base64: true,
+    });
+
+    if (!pickerResult.canceled && pickerResult.assets?.[0]) {
+      const asset = pickerResult.assets[0];
+      setPickedImageUri(asset.uri);
+      setPickedImageBase64(asset.base64 || null);
     }
   };
 
@@ -169,11 +167,9 @@ export default function AddBookScreen() {
 
     try {
       setSavingManual(true);
-      let uploadedCoverUrl = "";
-
-      if (pickedImageUri) {
-        uploadedCoverUrl = await uploadCoverToCloudinary(pickedImageUri);
-      }
+      const uploadedCoverUrl = pickedImageUri
+        ? await uploadCoverToCloudinary(pickedImageUri, pickedImageBase64)
+        : "";
 
       await addBook({
         title: title.trim(),
@@ -292,7 +288,10 @@ export default function AddBookScreen() {
                 {pickedImageUri ? (
                   <TouchableOpacity
                     style={styles.removePhotoBtn}
-                    onPress={() => setPickedImageUri("")}
+                    onPress={() => {
+                      setPickedImageUri("");
+                      setPickedImageBase64(null);
+                    }}
                   >
                     <Text style={styles.removePhotoText}>Remove Photo</Text>
                   </TouchableOpacity>

@@ -4,6 +4,7 @@ import {
   Text,
   TextInput,
   FlatList,
+  ScrollView,
   TouchableOpacity,
   Image,
   StyleSheet,
@@ -38,7 +39,7 @@ export default function LibraryScreen() {
         !q ||
         b.title.toLowerCase().includes(q) ||
         b.author.toLowerCase().includes(q) ||
-        b.genre.toLowerCase().includes(q);
+        (b.genre || "").toLowerCase().includes(q);
       return matchesStatus && matchesQuery;
     });
 
@@ -63,24 +64,20 @@ export default function LibraryScreen() {
   };
 
   const handleDeleteBook = (bookId: string, title: string) => {
-    Alert.alert(
-      "Delete Book",
-      `Remove "${title}" from your library?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await deleteBook(bookId);
-            } catch {
-              Alert.alert("Error", "Could not delete book.");
-            }
-          },
+    Alert.alert("Delete Book", `Remove "${title}" from your library?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await deleteBook(bookId);
+          } catch {
+            Alert.alert("Error", "Could not delete book.");
+          }
         },
-      ]
-    );
+      },
+    ]);
   };
 
   const cycleSort = () => {
@@ -99,7 +96,8 @@ export default function LibraryScreen() {
         <View>
           <Text style={styles.headerTitle}>My Library</Text>
           <Text style={styles.headerSub}>
-            {filteredBooks.length} {filteredBooks.length === 1 ? "book" : "books"}
+            {filteredBooks.length}{" "}
+            {filteredBooks.length === 1 ? "book" : "books"}
           </Text>
         </View>
         <TouchableOpacity
@@ -137,29 +135,49 @@ export default function LibraryScreen() {
       </View>
 
       {/* Status Filter Chips */}
-      <FlatList
+      <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        data={[{ key: "all", label: "All" }, ...READING_STATUSES]}
-        keyExtractor={(item) => item.key}
-        style={styles.filterList}
-        contentContainerStyle={{ paddingHorizontal: 16 }}
-        renderItem={({ item }) => {
-          const active = statusFilter === item.key;
+        contentContainerStyle={styles.filterScrollRow}
+        style={{ paddingHorizontal: 16, marginBottom: 10, maxHeight: 46 }}
+      >
+        <TouchableOpacity
+          style={[
+            styles.filterPill,
+            statusFilter === "all" && styles.filterPillActive,
+          ]}
+          onPress={() => setStatusFilter("all")}
+        >
+          <Text
+            style={[
+              styles.filterPillText,
+              statusFilter === "all" && styles.filterPillTextActive,
+            ]}
+          >
+            All
+          </Text>
+        </TouchableOpacity>
+
+        {READING_STATUSES.map((st) => {
+          const active = statusFilter === st.key;
           return (
             <TouchableOpacity
-              style={[styles.filterChip, active && styles.filterChipActive]}
-              onPress={() => setStatusFilter(item.key as StatusFilter)}
+              key={st.key}
+              style={[styles.filterPill, active && styles.filterPillActive]}
+              onPress={() => setStatusFilter(st.key)}
             >
               <Text
-                style={[styles.filterText, active && styles.filterTextActive]}
+                style={[
+                  styles.filterPillText,
+                  active && styles.filterPillTextActive,
+                ]}
               >
-                {item.label}
+                {st.label}
               </Text>
             </TouchableOpacity>
           );
-        }}
-      />
+        })}
+      </ScrollView>
 
       {/* Books List */}
       <FlatList
@@ -262,7 +280,7 @@ export default function LibraryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F8FAFC" },
+  container: { flex: 1, backgroundColor: "#FAF5EE" },
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -271,12 +289,12 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 8,
   },
-  headerTitle: { fontSize: 24, fontWeight: "700", color: "#0F172A" },
-  headerSub: { fontSize: 13, color: "#64748B", marginTop: 2 },
+  headerTitle: { fontSize: 24, fontWeight: "700", color: "#2C221E" },
+  headerSub: { fontSize: 13, color: "#7A6A60", marginTop: 2 },
   addBtn: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#0F172A",
+    backgroundColor: "#E07A3F",
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 10,
@@ -295,36 +313,52 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: "#fff",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E2D6C7",
     borderRadius: 10,
     paddingHorizontal: 10,
     height: 42,
     gap: 8,
   },
-  searchInput: { flex: 1, fontSize: 14, color: "#0F172A" },
+  searchInput: { flex: 1, fontSize: 14, color: "#2C221E" },
   sortBtn: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#fff",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E2D6C7",
     borderRadius: 10,
     paddingHorizontal: 12,
     gap: 4,
   },
-  sortText: { fontWeight: "600", fontSize: 13, color: "#0F172A" },
-  filterList: { maxHeight: 42, marginBottom: 8 },
-  filterChip: {
-    backgroundColor: "#E2E8F0",
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
-    marginRight: 8,
-    justifyContent: "center",
+  sortText: { fontWeight: "600", fontSize: 13, color: "#2C221E" },
+  filterScrollRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 3,
+    paddingRight: 16,
   },
-  filterChipActive: { backgroundColor: "#0F172A" },
-  filterText: { fontSize: 13, color: "#334155", fontWeight: "500" },
-  filterTextActive: { color: "#fff" },
+  filterPill: {
+    minHeight: 36,
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: "#EFE6DA",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  filterPillActive: {
+    backgroundColor: "#2C221E",
+  },
+  filterPillText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#3A2F29",
+    lineHeight: 16,
+  },
+  filterPillTextActive: {
+    color: "#FFFFFF",
+  },
   listContent: { padding: 16, paddingBottom: 32 },
   bookCard: {
     flexDirection: "row",
@@ -333,10 +367,10 @@ const styles = StyleSheet.create({
     padding: 10,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#EADFD2",
     gap: 12,
   },
-  cover: { width: 62, height: 92, borderRadius: 6, backgroundColor: "#F1F5F9" },
+  cover: { width: 62, height: 92, borderRadius: 6, backgroundColor: "#EFE6DA" },
   coverPlaceholder: { justifyContent: "center", alignItems: "center" },
   bookInfo: { flex: 1, justifyContent: "space-between" },
   topCardRow: {
@@ -345,9 +379,9 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     gap: 8,
   },
-  title: { flex: 1, fontSize: 15, fontWeight: "700", color: "#0F172A" },
+  title: { flex: 1, fontSize: 15, fontWeight: "700", color: "#2C221E" },
   cardActions: { flexDirection: "row", gap: 10 },
-  author: { fontSize: 13, color: "#475569", marginTop: 2 },
+  author: { fontSize: 13, color: "#5C4D44", marginTop: 2 },
   metaRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -356,19 +390,19 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   badge: {
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#F3E8D8",
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
   },
-  badgeText: { fontSize: 11, fontWeight: "600", color: "#334155" },
-  ratingText: { fontSize: 12, fontWeight: "600", color: "#D97706" },
-  progressText: { fontSize: 12, color: "#64748B" },
+  badgeText: { fontSize: 11, fontWeight: "600", color: "#5C4D44" },
+  ratingText: { fontSize: 12, fontWeight: "600", color: "#E07A3F" },
+  progressText: { fontSize: 12, color: "#7A6A60" },
   emptyBox: { alignItems: "center", paddingTop: 60, paddingHorizontal: 24 },
-  emptyTitle: { fontSize: 17, fontWeight: "700", color: "#334155", marginTop: 10 },
+  emptyTitle: { fontSize: 17, fontWeight: "700", color: "#3A2F29", marginTop: 10 },
   emptySub: {
     fontSize: 13,
-    color: "#64748B",
+    color: "#7A6A60",
     textAlign: "center",
     marginTop: 4,
   },

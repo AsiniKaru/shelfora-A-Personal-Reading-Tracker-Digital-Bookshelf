@@ -61,7 +61,7 @@ export default function TabsLayout() {
 
       {/* Center Floating Orange + Button */}
       <Tabs.Screen
-        name="add-trigger"
+        name="addBook"
         options={{
           title: "",
           tabBarLabel: "",

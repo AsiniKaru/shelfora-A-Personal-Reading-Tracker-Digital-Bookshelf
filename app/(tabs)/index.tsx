@@ -7,6 +7,8 @@ import {
   Image,
   StyleSheet,
   Alert,
+  Modal,
+  TextInput,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -19,6 +21,11 @@ import {
   type ShelfThemeKey,
   type ShelfPlantDecor,
 } from "../../src/constants/options";
+
+interface CustomShelf {
+  id: string;
+  name: string;
+}
 
 type ShelfSlotItem =
   | { kind: "book"; slotId: string; book: BookItem }
@@ -43,7 +50,6 @@ function moveItem<T>(arr: T[], fromIndex: number, toIndex: number): T[] {
 function PottedPlantGraphic({ plant }: { plant: ShelfPlantDecor }) {
   return (
     <View style={styles.plantContainer}>
-      {/* Stems & Flowers / Leaves */}
       <View style={styles.plantTopRow}>
         {plant.type === "flowers" ? (
           <>
@@ -76,8 +82,6 @@ function PottedPlantGraphic({ plant }: { plant: ShelfPlantDecor }) {
           </View>
         )}
       </View>
-
-      {/* Terracotta / Brass Pot sitting flush on the shelf */}
       <View style={[styles.potRim, { backgroundColor: plant.potColor }]} />
       <View style={[styles.potBody, { backgroundColor: plant.potColor }]} />
     </View>
@@ -88,12 +92,35 @@ export default function BookshelfHomeScreen() {
   const {
     profile,
     books,
+    updateBook,
     shelfSettings,
     updateShelfSettings,
     updateShelfOrder,
     logout,
   } = useApp();
   const router = useRouter();
+
+  // Custom shelves state
+  const [customShelves, setCustomShelves] = useState<CustomShelf[]>([
+    { id: "main", name: "Main Shelf" },
+  ]);
+  const [activeShelfId, setActiveShelfId] = useState<string>("main");
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+
+  // Create shelf modal state
+  const [createShelfModalVisible, setCreateShelfModalVisible] = useState(false);
+  const [newShelfName, setNewShelfName] = useState("");
+
+  // Pick from Library modal state for "+ Book"
+  const [libraryPickerVisible, setLibraryPickerVisible] = useState(false);
+  const [librarySearch, setLibrarySearch] = useState("");
+  const [selectedBookIds, setSelectedBookIds] = useState<string[]>([]);
+  const [savingShelfBooks, setSavingShelfBooks] = useState(false);
+
+  // Assign single book to shelf modal state (long-press)
+  const [assignBookTarget, setAssignBookTarget] = useState<BookItem | null>(
+    null
+  );
 
   const [showCustomize, setShowCustomize] = useState(false);
   const [arrangeMode, setArrangeMode] = useState(false);
@@ -107,11 +134,101 @@ export default function BookshelfHomeScreen() {
 
   const activePlantKeys = shelfSettings.selectedDecorations || ["pink_tulips"];
 
-  // Combine on-shelf books AND active potted plants into a unified ordered shelf list
+  const currentShelfObj =
+    customShelves.find((s) => s.id === activeShelfId) || customShelves[0];
+
+  const handleCreateShelf = () => {
+    const cleaned = newShelfName.trim();
+    if (!cleaned) {
+      Alert.alert("Shelf Name Required", "Please enter a name for your shelf.");
+      return;
+    }
+    const id = `shelf_${Date.now()}`;
+    const created: CustomShelf = { id, name: cleaned };
+    setCustomShelves((prev) => [...prev, created]);
+    setActiveShelfId(id);
+    setNewShelfName("");
+    setCreateShelfModalVisible(false);
+    setDropdownOpen(false);
+  };
+
+  // Books belonging to the active shelf (books with no shelfId default to "main")
+  const shelfBooks = useMemo(() => {
+    return books.filter((b) => {
+      if (b.onShelf === false) return false;
+      const bShelf = (b as any).shelfId || "main";
+      return bShelf === activeShelfId;
+    });
+  }, [books, activeShelfId]);
+
+  const openLibraryPickerForActiveShelf = () => {
+    const currentlyOnThisShelf = shelfBooks.map((b) => b.id);
+    setSelectedBookIds(currentlyOnThisShelf);
+    setLibrarySearch("");
+    setLibraryPickerVisible(true);
+  };
+
+  const toggleBookSelectionInPicker = (bookId: string) => {
+    setSelectedBookIds((prev) =>
+      prev.includes(bookId)
+        ? prev.filter((id) => id !== bookId)
+        : [...prev, bookId]
+    );
+  };
+
+  const handleSaveBooksToActiveShelf = async () => {
+  try {
+    setSavingShelfBooks(true);
+
+    const updates: Promise<void>[] = [];
+
+    for (const book of books) {
+      const isSelected = selectedBookIds.includes(book.id);
+      const currentBookShelf = book.shelfId || "main";
+
+      if (isSelected && currentBookShelf !== activeShelfId) {
+        updates.push(
+          updateBook(book.id, {
+            shelfId: activeShelfId,
+            onShelf: true,
+          })
+        );
+      } else if (!isSelected && currentBookShelf === activeShelfId) {
+        updates.push(
+          updateBook(book.id, {
+            shelfId: "main",
+            onShelf: true,
+          })
+        );
+      }
+    }
+
+    await Promise.all(updates);
+    setLibraryPickerVisible(false);
+  } catch (err: any) {
+    Alert.alert(
+      "Could Not Save to Shelf",
+      err?.message || "Failed to assign books to this shelf."
+    );
+  } finally {
+    setSavingShelfBooks(false);
+  }
+};
+
+  const filteredLibraryBooks = useMemo(() => {
+    const q = librarySearch.trim().toLowerCase();
+    if (!q) return books;
+    return books.filter(
+      (b) =>
+        b.title.toLowerCase().includes(q) ||
+        b.author.toLowerCase().includes(q) ||
+        (b.genre || "").toLowerCase().includes(q)
+    );
+  }, [books, librarySearch]);
+
   const unifiedShelfSlots: ShelfSlotItem[] = useMemo(() => {
-    const visibleBooks = books.filter((b) => b.onShelf !== false);
     const allSlots: ShelfSlotItem[] = [
-      ...visibleBooks.map((b) => ({
+      ...shelfBooks.map((b) => ({
         kind: "book" as const,
         slotId: `book:${b.id}`,
         book: b,
@@ -129,7 +246,6 @@ export default function BookshelfHomeScreen() {
     const savedOrder = shelfSettings.shelfOrder || [];
     const indexMap = new Map<string, number>();
     savedOrder.forEach((token, idx) => {
-      // Support both "book:id" and legacy raw "id"
       indexMap.set(token, idx);
       if (!token.includes(":")) {
         indexMap.set(`book:${token}`, idx);
@@ -146,9 +262,8 @@ export default function BookshelfHomeScreen() {
       if (idxA !== idxB) return idxA - idxB;
       return a.slotId.localeCompare(b.slotId);
     });
-  }, [books, activePlantKeys, shelfSettings.shelfOrder]);
+  }, [shelfBooks, activePlantKeys, shelfSettings.shelfOrder]);
 
-  // Split unified items (books + plants) across wooden shelf planks
   const shelfRows = useMemo(() => {
     const chunkSize = currentLayout === "spine" ? 7 : 4;
     const rows: ShelfSlotItem[][] = [];
@@ -202,6 +317,16 @@ export default function BookshelfHomeScreen() {
     }
   };
 
+  const handleAssignBookToShelf = async (targetShelfId: string) => {
+    if (!assignBookTarget) return;
+    await updateBook(assignBookTarget.id, {
+      shelfId: targetShelfId,
+      onShelf: true,
+    } as any);
+    setAssignBookTarget(null);
+    setActiveShelfId(targetShelfId);
+  };
+
   const handleLogout = () => {
     Alert.alert("Sign Out", "Log out of your Shelfora account?", [
       { text: "Cancel", style: "cancel" },
@@ -235,7 +360,6 @@ export default function BookshelfHomeScreen() {
     if (currentLayout === "spine") {
       const palette = activeTheme.spineColors;
       const spineColor = palette[globalIndex % palette.length];
-      // Slight natural height variation like real books on a shelf
       const heightOffset = (globalIndex % 3) * 5;
       return (
         <TouchableOpacity
@@ -249,6 +373,7 @@ export default function BookshelfHomeScreen() {
             isSelected && styles.selectedSlot,
           ]}
           onPress={() => handleSlotTap(slot)}
+          onLongPress={() => setAssignBookTarget(book)}
         >
           <Text style={styles.spineTextVertical} numberOfLines={2}>
             {book.title}
@@ -262,6 +387,7 @@ export default function BookshelfHomeScreen() {
         key={slot.slotId}
         style={[styles.coverCard, isSelected && styles.selectedSlot]}
         onPress={() => handleSlotTap(slot)}
+        onLongPress={() => setAssignBookTarget(book)}
       >
         {book.coverImage ? (
           <Image source={{ uri: book.coverImage }} style={styles.coverImage} />
@@ -281,10 +407,13 @@ export default function BookshelfHomeScreen() {
       style={[styles.container, { backgroundColor: activeTheme.bg }]}
       contentContainerStyle={styles.content}
     >
-      {/* Top Toolbar */}
+      {/* Top Toolbar with + Book (from Library) */}
       <View style={styles.topBar}>
-        <View>
-          <Text style={[styles.greeting, { color: activeTheme.text }]}>
+        <View style={{ flex: 1, marginRight: 8 }}>
+          <Text
+            style={[styles.greeting, { color: activeTheme.text }]}
+            numberOfLines={1}
+          >
             {profile?.name ? `${profile.name}'s Shelf` : "My Bookshelf"}
           </Text>
           <Text style={[styles.subText, { color: activeTheme.subText }]}>
@@ -293,6 +422,15 @@ export default function BookshelfHomeScreen() {
         </View>
 
         <View style={styles.topActions}>
+          {/* + Book opens Library book picker for active shelf */}
+          <TouchableOpacity
+            style={[styles.addBookTopBtn, { backgroundColor: activeTheme.accent }]}
+            onPress={openLibraryPickerForActiveShelf}
+          >
+            <Ionicons name="add" size={20} color="#FFFFFF" />
+            <Text style={styles.addBookTopText}>Book</Text>
+          </TouchableOpacity>
+
           <TouchableOpacity
             style={[
               styles.iconBtn,
@@ -306,7 +444,7 @@ export default function BookshelfHomeScreen() {
           >
             <Ionicons
               name="swap-horizontal"
-              size={19}
+              size={18}
               color={arrangeMode ? "#FFFFFF" : activeTheme.text}
             />
           </TouchableOpacity>
@@ -317,7 +455,7 @@ export default function BookshelfHomeScreen() {
           >
             <Ionicons
               name="color-palette-outline"
-              size={19}
+              size={18}
               color={activeTheme.text}
             />
           </TouchableOpacity>
@@ -328,14 +466,103 @@ export default function BookshelfHomeScreen() {
           >
             <Ionicons
               name="log-out-outline"
-              size={19}
+              size={18}
               color={activeTheme.text}
             />
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Goal Banner Card (Photo 2 inspired) */}
+      {/* Shelf Selector Dropdown + "+" Create Shelf Button */}
+      <View style={styles.shelfSwitcherRow}>
+        <TouchableOpacity
+          style={[
+            styles.shelfDropdownBtn,
+            { backgroundColor: activeTheme.cardBg },
+          ]}
+          onPress={() => setDropdownOpen((prev) => !prev)}
+        >
+          <Ionicons
+            name="library-outline"
+            size={17}
+            color={activeTheme.accent}
+          />
+          <Text
+            style={[styles.shelfDropdownText, { color: activeTheme.text }]}
+            numberOfLines={1}
+          >
+            {currentShelfObj?.name || "Main Shelf"} ({shelfBooks.length})
+          </Text>
+          <Ionicons
+            name={dropdownOpen ? "chevron-up" : "chevron-down"}
+            size={17}
+            color={activeTheme.subText}
+          />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.createShelfBtn,
+            { backgroundColor: activeTheme.cardBg },
+          ]}
+          onPress={() => setCreateShelfModalVisible(true)}
+        >
+          <Ionicons name="add" size={18} color={activeTheme.accent} />
+          <Text style={[styles.createShelfBtnText, { color: activeTheme.text }]}>
+            New Shelf
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Dropdown Menu to Choose Which Shelf Is Visible on Dashboard */}
+      {dropdownOpen && (
+        <View
+          style={[
+            styles.dropdownMenu,
+            { backgroundColor: activeTheme.cardBg },
+          ]}
+        >
+          {customShelves.map((shelf) => {
+            const isSelectedShelf = shelf.id === activeShelfId;
+            return (
+              <TouchableOpacity
+                key={shelf.id}
+                style={[
+                  styles.dropdownItem,
+                  isSelectedShelf && styles.dropdownItemActive,
+                ]}
+                onPress={() => {
+                  setActiveShelfId(shelf.id);
+                  setDropdownOpen(false);
+                  setSelectedSlotId(null);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.dropdownItemText,
+                    { color: activeTheme.text },
+                    isSelectedShelf && {
+                      color: activeTheme.accent,
+                      fontWeight: "800",
+                    },
+                  ]}
+                >
+                  {shelf.name}
+                </Text>
+                {isSelectedShelf && (
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={18}
+                    color={activeTheme.accent}
+                  />
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
+
+      {/* Goal Banner Card */}
       <View style={[styles.goalBanner, { backgroundColor: activeTheme.cardBg }]}>
         <View style={styles.goalStatCol}>
           <Text style={[styles.goalNum, { color: activeTheme.text }]}>
@@ -365,7 +592,7 @@ export default function BookshelfHomeScreen() {
         </View>
       </View>
 
-      {/* Arrange Bar when moving books or potted plants */}
+      {/* Arrange Bar */}
       {arrangeMode && (
         <View style={styles.arrangeBar}>
           <Text style={styles.arrangeInfo}>
@@ -474,18 +701,18 @@ export default function BookshelfHomeScreen() {
         </View>
       )}
 
-      {/* Wooden Shelf Planks with Books + Potted Plants */}
+      {/* Wooden Shelf Planks */}
       {shelfRows.length === 0 ? (
         <View style={styles.emptyShelf}>
           <Ionicons name="book-outline" size={44} color="#9A8C82" />
           <Text style={[styles.emptyTitle, { color: activeTheme.text }]}>
-            Your shelf is waiting for its first book
+            No books on "{currentShelfObj?.name || "this shelf"}" yet
           </Text>
           <TouchableOpacity
             style={[styles.ctaBtn, { backgroundColor: activeTheme.accent }]}
-            onPress={() => router.push("/addBook")}
+            onPress={openLibraryPickerForActiveShelf}
           >
-            <Text style={styles.ctaBtnText}>+ Add a Book</Text>
+            <Text style={styles.ctaBtnText}>+ Add Books from Library</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -501,8 +728,6 @@ export default function BookshelfHomeScreen() {
                 renderShelfSlot(slot, plankIdx * 7 + idx)
               )}
             </View>
-
-            {/* Wooden Shelf Plank + Front Lip */}
             <View
               style={[styles.shelfPlank, { backgroundColor: activeTheme.shelf }]}
             />
@@ -515,6 +740,171 @@ export default function BookshelfHomeScreen() {
           </View>
         ))
       )}
+
+      {/* Modal: Pick Books From Library for Active Shelf */}
+      <Modal
+        visible={libraryPickerVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setLibraryPickerVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { maxHeight: "82%" }]}>
+            <Text style={styles.modalTitle}>
+              Add to "{currentShelfObj?.name || "Shelf"}"
+            </Text>
+            <Text style={styles.modalSubtitle}>
+              Select books from your library ({selectedBookIds.length} selected)
+            </Text>
+
+            <TextInput
+              style={styles.modalInput}
+              placeholder="Filter library by title or author..."
+              placeholderTextColor="#9A8C82"
+              value={librarySearch}
+              onChangeText={setLibrarySearch}
+            />
+
+            <ScrollView style={{ maxHeight: 300 }}>
+              {filteredLibraryBooks.length === 0 ? (
+                <Text style={styles.emptyPickerText}>
+                  No books found in your library.
+                </Text>
+              ) : (
+                filteredLibraryBooks.map((book) => {
+                  const checked = selectedBookIds.includes(book.id);
+                  return (
+                    <TouchableOpacity
+                      key={book.id}
+                      style={[
+                        styles.pickerBookRow,
+                        checked && styles.pickerBookRowSelected,
+                      ]}
+                      onPress={() => toggleBookSelectionInPicker(book.id)}
+                    >
+                      {book.coverImage ? (
+                        <Image
+                          source={{ uri: book.coverImage }}
+                          style={styles.pickerThumb}
+                        />
+                      ) : (
+                        <View
+                          style={[styles.pickerThumb, styles.coverPlaceholder]}
+                        >
+                          <Ionicons name="book" size={16} color="#7A6A60" />
+                        </View>
+                      )}
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.pickerBookTitle} numberOfLines={1}>
+                          {book.title}
+                        </Text>
+                        <Text style={styles.pickerBookAuthor} numberOfLines={1}>
+                          {book.author}
+                        </Text>
+                      </View>
+                      <Ionicons
+                        name={checked ? "checkbox" : "square-outline"}
+                        size={22}
+                        color={checked ? "#E07A3F" : "#8C7B70"}
+                      />
+                    </TouchableOpacity>
+                  );
+                })
+              )}
+            </ScrollView>
+
+            <View style={[styles.modalActions, { marginTop: 14 }]}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setLibraryPickerVisible(false)}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalConfirmBtn}
+                onPress={handleSaveBooksToActiveShelf}
+                disabled={savingShelfBooks}
+              >
+                <Text style={styles.modalConfirmText}>
+                  {savingShelfBooks ? "Saving..." : "Save to Shelf"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal: Create Custom Named Shelf */}
+      <Modal
+        visible={createShelfModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCreateShelfModalVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Create New Shelf</Text>
+            <Text style={styles.modalSubtitle}>
+              Give your shelf a name so you can pick it on your dashboard.
+            </Text>
+            <TextInput
+              style={styles.modalInput}
+              placeholder="e.g., Cozy Fiction, Favorites, 2026 TBR"
+              placeholderTextColor="#9A8C82"
+              value={newShelfName}
+              onChangeText={setNewShelfName}
+              autoFocus
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setCreateShelfModalVisible(false)}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalConfirmBtn}
+                onPress={handleCreateShelf}
+              >
+                <Text style={styles.modalConfirmText}>Create Shelf</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal: Move Book to Another Shelf (Long-Press a Book) */}
+      <Modal
+        visible={Boolean(assignBookTarget)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAssignBookTarget(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Move to Shelf</Text>
+            <Text style={styles.modalSubtitle} numberOfLines={1}>
+              {assignBookTarget?.title}
+            </Text>
+            {customShelves.map((s) => (
+              <TouchableOpacity
+                key={s.id}
+                style={styles.shelfAssignRow}
+                onPress={() => handleAssignBookToShelf(s.id)}
+              >
+                <Text style={styles.shelfAssignText}>{s.name}</Text>
+                <Ionicons name="arrow-forward" size={16} color="#E07A3F" />
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity
+              style={[styles.modalCancelBtn, { marginTop: 10 }]}
+              onPress={() => setAssignBookTarget(null)}
+            >
+              <Text style={styles.modalCancelText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -528,17 +918,84 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 12,
   },
-  greeting: { fontSize: 21, fontWeight: "800" },
+  greeting: { fontSize: 20, fontWeight: "800" },
   subText: { fontSize: 12, marginTop: 2 },
-  topActions: { flexDirection: "row", gap: 8 },
-  iconBtn: {
-    width: 36,
+  topActions: { flexDirection: "row", alignItems: "center", gap: 6 },
+  addBookTopBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 10,
     height: 36,
+    borderRadius: 11,
+  },
+  addBookTopText: { color: "#FFFFFF", fontWeight: "800", fontSize: 13 },
+  iconBtn: {
+    width: 35,
+    height: 35,
     borderRadius: 11,
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
     borderColor: "#E5D9CA",
+  },
+  shelfSwitcherRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 10,
+  },
+  shelfDropdownBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#E5D9CA",
+  },
+  shelfDropdownText: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: "700",
+  },
+  createShelfBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#E5D9CA",
+  },
+  createShelfBtnText: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  dropdownMenu: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#E5D9CA",
+    marginBottom: 12,
+    overflow: "hidden",
+  },
+  dropdownItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F2EAE0",
+  },
+  dropdownItemActive: {
+    backgroundColor: "#FAF5EE",
+  },
+  dropdownItemText: {
+    fontSize: 14,
+    fontWeight: "600",
   },
   goalBanner: {
     flexDirection: "row",
@@ -658,37 +1115,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "flex-end",
   },
-  plantContainer: {
-    alignItems: "center",
-    justifyContent: "flex-end",
-  },
+  plantContainer: { alignItems: "center", justifyContent: "flex-end" },
   plantTopRow: {
     flexDirection: "row",
     alignItems: "flex-end",
     gap: 3,
     marginBottom: -1,
   },
-  stemCol: {
-    alignItems: "center",
-  },
-  flowerHead: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  stemLine: {
-    width: 2,
-    height: 14,
-    backgroundColor: "#4D7C3F",
-  },
-  succulentCluster: {
-    marginBottom: 1,
-  },
-  potRim: {
-    width: 34,
-    height: 6,
-    borderRadius: 2,
-  },
+  stemCol: { alignItems: "center" },
+  flowerHead: { width: 8, height: 8, borderRadius: 4 },
+  stemLine: { width: 2, height: 14, backgroundColor: "#4D7C3F" },
+  succulentCluster: { marginBottom: 1 },
+  potRim: { width: 34, height: 6, borderRadius: 2 },
   potBody: {
     width: 28,
     height: 22,
@@ -707,10 +1145,10 @@ const styles = StyleSheet.create({
   },
   emptyShelf: {
     alignItems: "center",
-    paddingVertical: 56,
+    paddingVertical: 50,
     paddingHorizontal: 24,
   },
-  emptyTitle: { fontSize: 17, fontWeight: "700", marginTop: 12 },
+  emptyTitle: { fontSize: 16, fontWeight: "700", marginTop: 12 },
   ctaBtn: {
     marginTop: 16,
     paddingHorizontal: 20,
@@ -718,4 +1156,97 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   ctaBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 14 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    justifyContent: "center",
+    padding: 20,
+  },
+  modalCard: {
+    backgroundColor: "#FAF5EE",
+    borderRadius: 16,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: "#E5D9CA",
+  },
+  modalTitle: { fontSize: 18, fontWeight: "800", color: "#2C221E" },
+  modalSubtitle: {
+    fontSize: 13,
+    color: "#7A6A60",
+    marginTop: 4,
+    marginBottom: 12,
+  },
+  modalInput: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E2D6C7",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: "#2C221E",
+    marginBottom: 12,
+  },
+  pickerBookRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "#FFFFFF",
+    padding: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#EADFD2",
+    marginBottom: 8,
+  },
+  pickerBookRowSelected: {
+    borderColor: "#E07A3F",
+    backgroundColor: "#FFF9F4",
+  },
+  pickerThumb: {
+    width: 36,
+    height: 52,
+    borderRadius: 5,
+    backgroundColor: "#EFE6DA",
+  },
+  pickerBookTitle: { fontSize: 13.5, fontWeight: "700", color: "#2C221E" },
+  pickerBookAuthor: { fontSize: 12, color: "#7A6A60", marginTop: 1 },
+  emptyPickerText: {
+    fontSize: 13,
+    color: "#7A6A60",
+    textAlign: "center",
+    paddingVertical: 20,
+  },
+  modalActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 10,
+  },
+  modalCancelBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: "#EFE6DA",
+    alignItems: "center",
+  },
+  modalCancelText: { color: "#5C4D44", fontWeight: "700", fontSize: 13 },
+  modalConfirmBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: "#E07A3F",
+  },
+  modalConfirmText: { color: "#FFFFFF", fontWeight: "700", fontSize: 13 },
+  shelfAssignRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#E5D9CA",
+    marginBottom: 8,
+  },
+  shelfAssignText: { fontSize: 14, fontWeight: "700", color: "#2C221E" },
 });
