@@ -20,7 +20,7 @@ import {
 } from "../../constants/bookshelfOptions";
 import { SHELF_THEMES, type ShelfThemeKey } from "../../theme/themes";
 import { useApp, type BookItem } from "../../context/AppContext";
-import { PottedPlant } from "../../components/bookshelf/PottedPlant";
+import { ShelfDecoration } from "../../components/bookshelf/ShelfDecoration";
 import { GoalBanner } from "../../components/dashboard/GoalBanner";
 
 interface CustomShelf {
@@ -311,7 +311,7 @@ export default function BookshelfHomeScreen() {
           style={[styles.plantSlotWrapper, isSelected && styles.selectedSlot]}
           onPress={() => handleSlotTap(slot)}
         >
-          <PottedPlant plant={slot.plant} />
+          <ShelfDecoration plant={slot.plant} />
         </TouchableOpacity>
       );
     }
@@ -634,7 +634,7 @@ export default function BookshelfHomeScreen() {
                   ]}
                   onPress={() => handleTogglePlant(pl.key)}
                 >
-                  <PottedPlant plant={pl} />
+                  <ShelfDecoration plant={pl} />
                 </TouchableOpacity>
               );
             })}
