@@ -1,0 +1,76 @@
+// Firebase Authentication helpers and the user profile document.
+
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+  updateProfile,
+  type User,
+} from "firebase/auth";
+import { doc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
+import { auth, db } from "../../config/firebase";
+import { DEFAULT_SHELF_SETTINGS } from "./shelfService";
+
+export const DEFAULT_YEARLY_GOAL = 20;
+
+export interface UserProfileData {
+  name: string;
+  email: string;
+  yearlyGoal: number;
+}
+
+export function listenToAuthChanges(
+  callback: (user: User | null) => void
+) {
+  return onAuthStateChanged(auth, callback);
+}
+
+export function listenToUserProfile(
+  uid: string,
+  callback: (data: any | null) => void
+) {
+  return onSnapshot(doc(db, "users", uid), (snap) => {
+    callback(snap.exists() ? snap.data() : null);
+  });
+}
+
+export async function loginUser(email: string, password: string) {
+  await signInWithEmailAndPassword(auth, email.trim(), password);
+}
+
+export async function registerUser(
+  name: string,
+  email: string,
+  password: string
+) {
+  const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  await updateProfile(cred.user, { displayName: name.trim() });
+  await setDoc(
+    doc(db, "users", cred.user.uid),
+    {
+      name: name.trim(),
+      email: email.trim(),
+      yearlyGoal: DEFAULT_YEARLY_GOAL,
+      shelfSettings: DEFAULT_SHELF_SETTINGS,
+      createdAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+export async function resetUserPassword(email: string) {
+  await sendPasswordResetEmail(auth, email.trim());
+}
+
+export async function logoutUser() {
+  await signOut(auth);
+}
+
+export async function updateUserProfileDoc(
+  uid: string,
+  updates: Partial<UserProfileData>
+) {
+  await setDoc(doc(db, "users", uid), updates, { merge: true });
+}

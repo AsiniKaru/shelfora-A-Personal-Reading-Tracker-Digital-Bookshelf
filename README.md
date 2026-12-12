@@ -44,7 +44,7 @@
 | Framework & Language | React Native, Expo (Expo Router), TypeScript |
 | Backend & Persistence | Firebase Authentication, Cloud Firestore |
 | Book Discovery | Public Book Search API |
-| State Management | React Context (`AppContext`) |
+| State Management | React Context (`AppContext`, `AuthContext`, `BooksContext`, `ShelfContext`, `ReadingContext`) |
 
 ---
 
@@ -52,28 +52,75 @@
 
 ```text
 Shelfora/
-├── app/
-│   ├── (auth)/
-│   ├── (tabs)/
-│   │   ├── index.tsx
-│   │   ├── library.tsx
-│   │   ├── calendar.tsx
-│   │   └── insights.tsx
-│   ├── book/
-│   │   └── [id].tsx
-│   └── _layout.tsx
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── assets/
+│   ├── decorations/
+│   ├── fonts/
+│   ├── icons/
+│   └── images/
 ├── src/
+│   ├── app/
+│   │   ├── (auth)/
+│   │   │   ├── _layout.tsx
+│   │   │   ├── login.tsx
+│   │   │   └── register.tsx
+│   │   ├── (tabs)/
+│   │   │   ├── _layout.tsx
+│   │   │   ├── index.tsx          # Dashboard / bookshelf view
+│   │   │   ├── library.tsx        # Full library list, search, status filter
+│   │   │   ├── calendar.tsx       # Reading activity / calendar
+│   │   │   └── insights.tsx       # Stats / reading insights
+│   │   ├── book/
+│   │   │   └── [id].tsx           # Book details & reading progress update
+│   │   ├── addBook.tsx           # Add book (manual + cover pick + API search)
+│   │   └── _layout.tsx           # Root Stack + Auth/App providers
+│   ├── components/
+│   │   ├── books/                # BookCard
+│   │   ├── bookshelf/            # PottedPlant
+│   │   ├── calendar/             # MiniStarRow
+│   │   ├── common/               # ProgressBar
+│   │   ├── dashboard/            # GoalBanner
+│   │   └── insights/             # StatTile, BreakdownRow
 │   ├── config/
-│   │   └── firebase.ts
+│   │   └── firebase.ts           # Firebase app, Auth (AsyncStorage), Firestore
 │   ├── constants/
-│   │   └── options.ts
+│   │   ├── bookStatuses.ts
+│   │   └── bookshelfOptions.ts
 │   ├── context/
-│   │   └── AppContext.tsx
-│   └── services/
-├── .env
+│   │   ├── AppContext.tsx        # Combines the four contexts + useApp()
+│   │   ├── AuthContext.tsx
+│   │   ├── BooksContext.tsx
+│   │   ├── ShelfContext.tsx
+│   │   └── ReadingContext.tsx
+│   ├── hooks/
+│   │   ├── useAuth.ts
+│   │   └── useBooks.ts
+│   ├── services/
+│   │   ├── api/
+│   │   │   ├── cloudinaryService.ts
+│   │   │   └── googleBooksService.ts
+│   │   └── firebase/
+│   │       ├── authService.ts
+│   │       ├── bookService.ts
+│   │       ├── readingService.ts
+│   │       └── shelfService.ts
+│   ├── theme/
+│   │   ├── colors.ts
+│   │   ├── spacing.ts
+│   │   ├── themes.ts
+│   │   └── typography.ts
+│   └── utils/
+│       ├── dateHelpers.ts
+│       ├── progressCalculator.ts
+│       └── validation.ts
+├── .env.example
 ├── app.json
+├── eas.json
 ├── package.json
 └── README.md
+```
 
 
 ⚙️ Getting Started
