@@ -1,7 +1,7 @@
 // Combines the auth, books, reading and shelf providers into one app provider
 // and exposes useApp() for screens that need more than one of them.
 
-import React from "react";
+import React, { useMemo } from "react";
 import { AuthProvider } from "./AuthContext";
 import { BooksProvider } from "./BooksContext";
 import { ReadingProvider, useReading } from "./ReadingContext";
@@ -27,7 +27,10 @@ export function useApp() {
   const reading = useReading();
   const shelf = useShelf();
 
-  return { ...auth, ...books, ...reading, ...shelf };
+  return useMemo(
+    () => ({ ...auth, ...books, ...reading, ...shelf }),
+    [auth, books, reading, shelf]
+  );
 }
 
 export type { BookItem } from "../services/firebase/bookService";

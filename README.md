@@ -24,7 +24,7 @@
 ### 🪴 Personal Virtual Bookshelf
 - Displays books assigned to your shelf in **Cover** or **Spine** view.
 - **Spine View** rotates book titles vertically (wrapping up to 2 lines for longer titles) and pulls spine colors dynamically from the active theme.
-- Switch themes (**Minimalist**, **Soft Pastel**, **Dark Academia**, **Cottagecore**) and arrange book order (`shelfOrder`) with changes saved to Firestore.
+- Switch themes (**Warm Natural**, **Soft Pastel**, **Dark Academia**, **Cottagecore**) and arrange book order (`shelfOrder`) with changes saved to Firestore.
 
 ### 🗓️ Reading Calendar & Multi-Day Placement
 - Monthly calendar grid displaying book cover thumbnails and star ratings on assigned dates, including **overlapping cover/star stacks** when multiple books share the same day.
@@ -107,10 +107,7 @@ Shelfora/
 │   │       ├── readingService.ts
 │   │       └── shelfService.ts
 │   ├── theme/
-│   │   ├── colors.ts
-│   │   ├── spacing.ts
-│   │   ├── themes.ts
-│   │   └── typography.ts
+│   │   └── themes.ts
 │   └── utils/
 │       ├── dateHelpers.ts
 │       ├── progressCalculator.ts
@@ -118,6 +115,8 @@ Shelfora/
 ├── .env.example
 ├── app.json
 ├── eas.json
+├── firebase.json
+├── firestore.rules
 ├── package.json
 └── README.md
 ```
@@ -167,10 +166,3 @@ Developer: Asini Karunanayaka
 Project: Shelfora — Personal Book Collection & Reading Tracker
 
 Shelfora — Every shelf has a story. 📚
-
-
----
-
-### Quick Check Before You Commit `README.md`
-* Double-check your exact folder names (`src/` vs top-level folders, or any extra files under `app/`) so the **Project Structure** tree matches your repo 1:1.
-* If your assignment/course requires a specific course title or Google Books API key variable name, swap those lines in before running `git add README.md && git commit -m "Update README for Shelfora MVP"`.

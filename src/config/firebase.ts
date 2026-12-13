@@ -1,11 +1,14 @@
-//Initializes Firebase App, Auth (with AsyncStorage persistence), Firestore, and Storage
+//Initializes Firebase App, Auth (with AsyncStorage persistence), and Firestore
 
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { initializeAuth, getAuth, type Auth } from "firebase/auth";
 // @ts-expect-error getReactNativePersistence is provided in RN bundle at runtime
 import { getReactNativePersistence } from "@firebase/auth";
-import { getFirestore } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
+import {
+  getFirestore,
+  initializeFirestore,
+  type Firestore,
+} from "firebase/firestore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const firebaseConfig = {
@@ -28,7 +31,17 @@ try {
   auth = getAuth(app);
 }
 
-export const db = getFirestore(app);
-export const storage = getStorage(app);
+// React Native cannot stream responses, so Firestore falls back to long
+// polling. Without this the first connection can time out on some devices.
+function createFirestore(): Firestore {
+  try {
+    return initializeFirestore(app, { experimentalForceLongPolling: true });
+  } catch {
+    // Already initialized (for example after a fast refresh).
+    return getFirestore(app);
+  }
+}
+
+export const db = createFirestore();
 export { auth };
 export default app;

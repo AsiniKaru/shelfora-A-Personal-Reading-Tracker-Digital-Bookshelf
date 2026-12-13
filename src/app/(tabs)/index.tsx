@@ -60,10 +60,10 @@ export default function BookshelfHomeScreen() {
   } = useApp();
   const router = useRouter();
 
-  // Custom shelves state
-  const [customShelves, setCustomShelves] = useState<CustomShelf[]>([
-    { id: "main", name: "Main Shelf" },
-  ]);
+  // Custom shelves are saved with the shelf settings
+  const customShelves: CustomShelf[] = shelfSettings.customShelves?.length
+    ? shelfSettings.customShelves
+    : [{ id: "main", name: "Main Shelf" }];
   const [activeShelfId, setActiveShelfId] = useState<string>("main");
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
@@ -97,7 +97,7 @@ export default function BookshelfHomeScreen() {
   const currentShelfObj =
     customShelves.find((s) => s.id === activeShelfId) || customShelves[0];
 
-  const handleCreateShelf = () => {
+  const handleCreateShelf = async () => {
     const cleaned = newShelfName.trim();
     if (!cleaned) {
       Alert.alert("Shelf Name Required", "Please enter a name for your shelf.");
@@ -105,7 +105,7 @@ export default function BookshelfHomeScreen() {
     }
     const id = `shelf_${Date.now()}`;
     const created: CustomShelf = { id, name: cleaned };
-    setCustomShelves((prev) => [...prev, created]);
+    await updateShelfSettings({ customShelves: [...customShelves, created] });
     setActiveShelfId(id);
     setNewShelfName("");
     setCreateShelfModalVisible(false);
@@ -157,7 +157,6 @@ export default function BookshelfHomeScreen() {
           updates.push(
             updateBook(book.id, {
               shelfId: "main",
-              onShelf: true,
             }),
           );
         }

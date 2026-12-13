@@ -78,8 +78,7 @@ export default function BookDetailScreen() {
         onShelf,
         startDate:
           book.startDate || (status === "currently_reading" ? todayStr : null),
-        finishDate:
-          status === "finished" ? book.finishDate || todayStr : book.finishDate,
+        finishDate: status === "finished" ? book.finishDate || todayStr : null,
       });
       setIsEditing(false);
       Alert.alert("Saved", "Book details updated.");
@@ -97,8 +96,12 @@ export default function BookDetailScreen() {
         text: "Delete",
         style: "destructive",
         onPress: async () => {
-          await deleteBook(book.id);
-          router.back();
+          try {
+            await deleteBook(book.id);
+            router.back();
+          } catch (err: any) {
+            Alert.alert("Error", err?.message || "Could not delete book.");
+          }
         },
       },
     ]);

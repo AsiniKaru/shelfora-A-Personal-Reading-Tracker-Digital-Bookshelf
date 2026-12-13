@@ -1,6 +1,5 @@
-import React from 'react';
-import { Image, StyleSheet, View } from 'react-native';
-import { getShelfDecorationById } from '../../constants/shelfDecorations';
+import { Image, StyleSheet, View } from "react-native";
+import { getShelfDecorationById } from "../../constants/shelfDecorations";
 
 interface ShelfDecorationProps {
   decorationId?: string;
@@ -17,15 +16,19 @@ export function ShelfDecoration({ decorationId, plant }: ShelfDecorationProps) {
 
   return (
     <View style={styles.wrapper}>
-      <Image source={decoration.source} style={styles.icon} resizeMode="contain" />
+      <Image
+        source={decoration.source}
+        style={styles.icon}
+        resizeMode="contain"
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrapper: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   icon: {
     width: 36,

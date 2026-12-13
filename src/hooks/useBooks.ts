@@ -1,3 +1,10 @@
-// Convenience hook for the user's book library.
+import { useContext } from "react";
+import { BooksContext } from "../context/BooksContext";
 
-export { useBooks } from "../context/BooksContext";
+export function useBooks() {
+  const ctx = useContext(BooksContext);
+  if (!ctx) {
+    throw new Error("useBooks must be used inside BooksProvider");
+  }
+  return ctx;
+}

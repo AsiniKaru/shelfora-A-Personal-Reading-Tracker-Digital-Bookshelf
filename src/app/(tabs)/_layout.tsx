@@ -1,11 +1,8 @@
-import React from "react";
-import { View, TouchableOpacity, StyleSheet, Platform } from "react-native";
-import { Tabs, useRouter } from "expo-router";
+import { Platform } from "react-native";
+import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 export default function TabsLayout() {
-  const router = useRouter();
-
   return (
     <Tabs
       screenOptions={{
@@ -60,30 +57,7 @@ export default function TabsLayout() {
       />
 
       {/* Center Floating Orange + Button */}
-      <Tabs.Screen
-        name="addBook"
-        options={{
-          title: "",
-          tabBarLabel: "",
-          tabBarButton: () => (
-            <View style={styles.centerSlot}>
-              <TouchableOpacity
-                style={styles.fabButton}
-                onPress={() => router.push("/addBook")}
-                activeOpacity={0.85}
-              >
-                <Ionicons name="add" size={28} color="#FFFFFF" />
-              </TouchableOpacity>
-            </View>
-          ),
-        }}
-        listeners={{
-          tabPress: (e) => {
-            e.preventDefault();
-            router.push("/addBook");
-          },
-        }}
-      />
+   
 
       <Tabs.Screen
         name="calendar"
@@ -109,25 +83,3 @@ export default function TabsLayout() {
     </Tabs>
   );
 }
-
-const styles = StyleSheet.create({
-  centerSlot: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  fabButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: "#E07A3F",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 14,
-    shadowColor: "#E07A3F",
-    shadowOpacity: 0.35,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 5,
-  },
-});

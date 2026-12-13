@@ -10,6 +10,7 @@ export interface ShelfSettings {
   theme: ShelfThemeKey;
   selectedDecorations: string[];
   shelfOrder: string[];
+  customShelves: { id: string; name: string }[];
 }
 
 export const DEFAULT_SHELF_SETTINGS: ShelfSettings = {
@@ -17,6 +18,7 @@ export const DEFAULT_SHELF_SETTINGS: ShelfSettings = {
   theme: "warm_parchment",
   selectedDecorations: ["pink_tulips"],
   shelfOrder: [],
+  customShelves: [{ id: "main", name: "Main Shelf" }],
 };
 
 export function listenToShelfSettings(
@@ -28,13 +30,16 @@ export function listenToShelfSettings(
     const incomingShelf = snap.data().shelfSettings || {};
     callback({
       layout: incomingShelf.layout || "cover",
-      theme: incomingShelf.theme || "minimalist",
+      theme: incomingShelf.theme || "warm_parchment",
       selectedDecorations: Array.isArray(incomingShelf.selectedDecorations)
         ? incomingShelf.selectedDecorations
-        : ["plant"],
+        : ["pink_tulips"],
       shelfOrder: Array.isArray(incomingShelf.shelfOrder)
         ? incomingShelf.shelfOrder
         : [],
+      customShelves: Array.isArray(incomingShelf.customShelves)
+        ? incomingShelf.customShelves
+        : [{ id: "main", name: "Main Shelf" }],
     });
   });
 }

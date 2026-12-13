@@ -33,10 +33,6 @@ export default function InsightsScreen() {
       (sum, b) => sum + (Number(b.currentPage) || 0),
       0,
     );
-    const totalPagesFromSessions = readingSessions.reduce(
-      (sum, s) => sum + (Number(s.pagesRead) || 0),
-      0,
-    );
     const totalMinutes = readingSessions.reduce(
       (sum, s) => sum + (Number(s.duration) || 0),
       0,
@@ -63,7 +59,7 @@ export default function InsightsScreen() {
     return {
       totalBooks,
       finishedCount: finishedBooks.length,
-      pagesRead: Math.max(totalPagesFromBooks, totalPagesFromSessions),
+      pagesRead: totalPagesFromBooks,
       totalMinutes,
       statusCounts,
       topGenres,

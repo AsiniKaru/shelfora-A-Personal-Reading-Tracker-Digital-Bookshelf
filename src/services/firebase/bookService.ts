@@ -31,6 +31,7 @@ export interface BookItem {
   shelfId?: string;
   startDate?: string | null;
   finishDate?: string | null;
+  createdAt?: any;
 }
 
 export function listenToBooks(

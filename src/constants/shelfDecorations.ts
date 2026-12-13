@@ -1,4 +1,4 @@
-import { ImageSourcePropType } from 'react-native';
+import type { ImageSourcePropType } from 'react-native';
 
 export interface ShelfDecoration {
   id: string;
@@ -22,9 +22,19 @@ export const SHELF_DECORATIONS: ShelfDecoration[] = [
   { id: 'deco-12', label: 'Decoration 12', source: require('../../assets/decorations/deco-icon12.png') },
 ];
 
+// The plant picker stores plant keys, so point those at decoration images.
+const PLANT_KEY_TO_DECO: Record<string, string> = {
+  pink_tulips: 'deco-1',
+  blue_bells: 'deco-2',
+  lavender_pot: 'deco-3',
+  aloe_plant: 'deco-4',
+  terracotta_fern: 'deco-5',
+};
+
 export function getShelfDecorationById(id?: string): ShelfDecoration | undefined {
   if (!id) {
     return undefined;
   }
-  return SHELF_DECORATIONS.find((item) => item.id === id);
+  const decoId = PLANT_KEY_TO_DECO[id] ?? id;
+  return SHELF_DECORATIONS.find((item) => item.id === decoId);
 }

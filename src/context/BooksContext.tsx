@@ -52,22 +52,12 @@ export function BooksProvider({ children }: { children: React.ReactNode }) {
   const updateBook = async (bookId: string, patch: Partial<BookItem>) => {
     if (!user) return;
 
-    const cleanPatch: Record<string, any> = { ...patch };
-    if (patch.shelfId !== undefined) {
-      cleanPatch.shelfId = patch.shelfId;
-    }
-    if (patch.onShelf !== undefined) {
-      cleanPatch.onShelf = patch.onShelf;
-    }
-
     // Update local state immediately so UI reflects changes right away
     setBooks((prev) =>
-      prev.map((item) =>
-        item.id === bookId ? { ...item, ...cleanPatch } : item
-      )
+      prev.map((item) => (item.id === bookId ? { ...item, ...patch } : item))
     );
 
-    await updateBookDoc(user.uid, bookId, cleanPatch);
+    await updateBookDoc(user.uid, bookId, patch);
   };
 
   const deleteBook = async (bookId: string) => {
@@ -83,12 +73,4 @@ export function BooksProvider({ children }: { children: React.ReactNode }) {
   return (
     <BooksContext.Provider value={value}>{children}</BooksContext.Provider>
   );
-}
-
-export function useBooks() {
-  const ctx = useContext(BooksContext);
-  if (!ctx) {
-    throw new Error("useBooks must be used inside BooksProvider");
-  }
-  return ctx;
 }

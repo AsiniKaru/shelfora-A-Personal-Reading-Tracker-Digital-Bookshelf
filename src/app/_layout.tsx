@@ -1,14 +1,42 @@
-import React, { useEffect, useState } from 'react';
-import { View, Image, StyleSheet, ActivityIndicator, Text, Dimensions } from 'react-native';
-import { Slot, SplashScreen } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { View, Image, StyleSheet, ActivityIndicator, Text } from 'react-native';
+import { Slot, SplashScreen, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider } from '../context/AuthContext';
-// Import your other providers if used across screens, e.g.:
-// import { BooksProvider } from '../context/BooksContext';
-// import { ShelfProvider } from '../context/ShelfContext';
-// import { ReadingProvider } from '../context/ReadingContext';
+import { BooksProvider } from '../context/BooksContext';
+import { ShelfProvider } from '../context/ShelfContext';
+import { ReadingProvider } from '../context/ReadingContext';
+import { useAuth } from '../hooks/useAuth';
+
 // Keep native splash visible until custom loading checks pass
 SplashScreen.preventAutoHideAsync();
+
+function RootNavigator() {
+  const { user, authLoading } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
+
+  // Send signed-out users to login, and signed-in users away from it.
+  useEffect(() => {
+    if (authLoading) return;
+    const inAuthGroup = segments[0] === '(auth)';
+    if (!user && !inAuthGroup) {
+      router.replace('/(auth)/login');
+    } else if (user && inAuthGroup) {
+      router.replace('/(tabs)');
+    }
+  }, [user, authLoading, segments, router]);
+
+  if (authLoading) {
+    return (
+      <View style={styles.container}>
+        <ActivityIndicator size="large" color="#E07A3F" />
+      </View>
+    );
+  }
+
+  return <Slot />;
+}
 
 export default function RootLayout() {
   const [appIsReady, setAppIsReady] = useState(false);
@@ -17,7 +45,7 @@ export default function RootLayout() {
     async function prepareApp() {
       try {
         // Perform initial resources loading (fonts, auth check, data sync) here
-        await new Promise(resolve => setTimeout(resolve, 2000)); // Simulating load
+        await new Promise((resolve) => setTimeout(resolve, 2000));
       } catch (error) {
         console.warn('Error during initialization:', error);
       } finally {
@@ -38,7 +66,6 @@ export default function RootLayout() {
           style={styles.splashImage}
           resizeMode="cover"
         />
-        {/* Subtle overlay loading indicator positioned right over the dots area */}
         <View style={styles.loaderContainer}>
           <ActivityIndicator size="small" color="#9C6B43" style={styles.spinner} />
           <Text style={styles.loadingText}>Loading your library...</Text>
@@ -49,14 +76,18 @@ export default function RootLayout() {
   }
 
   return (
-    <>
-      <StatusBar style="auto" />
-      <Slot />
-    </>
+    <AuthProvider>
+      <BooksProvider>
+        <ShelfProvider>
+          <ReadingProvider>
+            <StatusBar style="auto" />
+            <RootNavigator />
+          </ReadingProvider>
+        </ShelfProvider>
+      </BooksProvider>
+    </AuthProvider>
   );
 }
-
-const { width, height } = Dimensions.get('window');
 
 const styles = StyleSheet.create({
   container: {
@@ -67,14 +98,14 @@ const styles = StyleSheet.create({
   },
   splashImage: {
     position: 'absolute',
-    width: width,
-    height: height,
     top: 0,
     left: 0,
+    width: '100%',
+    height: '100%',
   },
   loaderContainer: {
     position: 'absolute',
-    bottom: height * 0.12, // Aligns neatly with the text area at the bottom
+    bottom: '12%',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -84,7 +115,7 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: 14,
     color: '#8B6B50',
-    fontFamily: 'System', // Replace with custom serif/font once loaded
+    fontFamily: 'System',
     letterSpacing: 0.5,
     marginBottom: 6,
   },

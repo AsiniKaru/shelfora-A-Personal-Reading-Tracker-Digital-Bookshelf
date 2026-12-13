@@ -80,40 +80,19 @@ export async function searchBooks(query: string): Promise<BookSearchResult[]> {
     // Fall through to Open Library
   }
 
+  // Fall back to Open Library, reusing the same search as the Add Book screen.
   try {
-    const olUrl = `https://openlibrary.org/search.json?q=${encodeURIComponent(
-      trimmed
-    )}&limit=15`;
-    const olRes = await fetch(olUrl);
-    if (!olRes.ok) return [];
-
-    const olData = await olRes.json();
-    const docs: any[] = Array.isArray(olData.docs) ? olData.docs : [];
-
-    return docs.map((docItem: any) => {
-      const coverId = docItem.cover_i;
-      const isbn =
-        Array.isArray(docItem.isbn) && docItem.isbn[0] ? docItem.isbn[0] : "";
-      return {
-        title: docItem.title || "Untitled Book",
-        author: Array.isArray(docItem.author_name)
-          ? docItem.author_name.join(", ")
-          : "Unknown Author",
-        coverImage: coverId
-          ? `https://covers.openlibrary.org/b/id/${coverId}-M.jpg`
-          : "",
-        description: "",
-        genre:
-          Array.isArray(docItem.subject) && docItem.subject[0]
-            ? docItem.subject[0]
-            : "General",
-        isbn,
-        publicationYear: docItem.first_publish_year
-          ? String(docItem.first_publish_year)
-          : "",
-        totalPages: Number(docItem.number_of_pages_median) || 0,
-      };
-    });
+    const openLibrary = await searchBooksOnline(trimmed);
+    return openLibrary.map((book) => ({
+      title: book.title,
+      author: book.author,
+      coverImage: book.coverImage,
+      description: book.description,
+      genre: book.genre,
+      isbn: book.isbn,
+      publicationYear: book.publicationYear,
+      totalPages: book.totalPages,
+    }));
   } catch {
     return [];
   }

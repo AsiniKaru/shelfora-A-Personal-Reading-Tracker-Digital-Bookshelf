@@ -49,6 +49,13 @@ export default function LibraryScreen() {
     if (sortBy === "rating") {
       return [...list].sort((a, b) => (b.rating || 0) - (a.rating || 0));
     }
+    if (sortBy === "newest") {
+      return [...list].sort((a, b) => {
+        const aTime = a.createdAt?.seconds ?? 0;
+        const bTime = b.createdAt?.seconds ?? 0;
+        return bTime - aTime;
+      });
+    }
     return list;
   }, [books, searchText, statusFilter, sortBy]);
 
