@@ -50,7 +50,7 @@ export function listenToShelfSettings(
         ...savedDecorations,
       },
     });
-  });
+  }, (error) => console.error("Could not load shelf settings:", error));
 }
 
 export async function saveShelfSettings(

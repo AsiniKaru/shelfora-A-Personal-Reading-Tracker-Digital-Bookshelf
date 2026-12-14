@@ -1,5 +1,5 @@
 import { Stack } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Alert,
   ScrollView,
@@ -27,19 +27,14 @@ export default function ProfileScreen() {
     deleteReadingSession,
   } = useApp();
 
-  const [nameInput, setNameInput] = useState(profile?.name ?? "");
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const nameInput = nameDraft ?? profile?.name ?? "";
   const [savingDetails, setSavingDetails] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
-
-  useEffect(() => {
-    if (profile?.name !== undefined) {
-      setNameInput(profile.name);
-    }
-  }, [profile?.name]);
 
   const handleSaveDetails = async () => {
     const nextName = nameInput.trim();
@@ -50,6 +45,7 @@ export default function ProfileScreen() {
     try {
       setSavingDetails(true);
       await updateUserProfile({ name: nextName });
+      setNameDraft(null);
       Alert.alert("Saved", "Your details were updated.");
     } catch {
       Alert.alert("Error", "Could not update your details.");
@@ -116,6 +112,7 @@ export default function ProfileScreen() {
           text: "Delete",
           style: "destructive",
           onPress: async () => {
+            let dataDeleted = false;
             try {
               setDeletingAccount(true);
               await reauthenticateUser(deletePassword);
@@ -124,11 +121,14 @@ export default function ProfileScreen() {
                 readingSessions.map((s) => deleteReadingSession(s.id)),
               );
               await deleteUserProfileDoc();
+              dataDeleted = true;
               await deleteAuthUser();
             } catch (err: any) {
               Alert.alert(
                 "Could Not Delete Account",
-                authErrorMessage(err, "Please try again."),
+                dataDeleted
+                  ? "Your library was removed, but the account could not be deleted. Please log in again and retry."
+                  : authErrorMessage(err, "Please try again."),
               );
             } finally {
               setDeletingAccount(false);
@@ -166,7 +166,7 @@ export default function ProfileScreen() {
             <TextInput
               style={[styles.input, { flex: 1, marginBottom: 0 }]}
               value={nameInput}
-              onChangeText={setNameInput}
+              onChangeText={setNameDraft}
               placeholder="Your name"
             />
             <TouchableOpacity

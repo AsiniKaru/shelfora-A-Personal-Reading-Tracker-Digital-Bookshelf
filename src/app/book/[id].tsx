@@ -37,7 +37,7 @@ export default function BookDetailScreen() {
   const [onShelf, setOnShelf] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
+  const syncFormFromBook = () => {
     if (!book) return;
     setStatus(book.status);
     setCurrentPage(String(book.currentPage || 0));
@@ -45,7 +45,21 @@ export default function BookDetailScreen() {
     setRating(book.rating || 0);
     setNotes(book.notes || "");
     setOnShelf(book.onShelf !== undefined ? book.onShelf : true);
+  };
+
+  useEffect(() => {
+    // The form mirrors the book whenever it loads or is saved.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    syncFormFromBook();
   }, [book]);
+
+  const handleToggleEdit = () => {
+    if (isEditing) {
+      // Throw away edits that were not saved.
+      syncFormFromBook();
+    }
+    setIsEditing((prev) => !prev);
+  };
 
   if (!book) {
     return (
@@ -118,7 +132,7 @@ export default function BookDetailScreen() {
           headerTitleStyle: { fontWeight: "800", fontSize: 18 },
           headerRight: () => (
             <TouchableOpacity
-              onPress={() => setIsEditing((prev) => !prev)}
+              onPress={handleToggleEdit}
               style={styles.headerEditBtn}
               hitSlop={8}
             >

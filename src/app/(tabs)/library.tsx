@@ -190,7 +190,7 @@ export default function LibraryScreen() {
             <Ionicons name="book-outline" size={42} color="#94A3B8" />
             <Text style={styles.emptyTitle}>No books here yet</Text>
             <Text style={styles.emptySub}>
-              Tap "+ Add Book" to search online or add a book manually.
+              Tap &quot;+ Add Book&quot; to search online or add a book manually.
             </Text>
           </View>
         }

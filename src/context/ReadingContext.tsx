@@ -35,13 +35,14 @@ export function ReadingProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    if (!user?.uid) {
-      setReadingSessions([]);
-      return;
-    }
+    if (!user?.uid) return;
 
     const unsubSessions = listenToReadingSessions(user.uid, setReadingSessions);
-    return () => unsubSessions();
+    return () => {
+      unsubSessions();
+      // Drop the data when the subscription ends (logout or user change).
+      setReadingSessions([]);
+    };
   }, [user?.uid]);
 
   const addReadingSession = async (

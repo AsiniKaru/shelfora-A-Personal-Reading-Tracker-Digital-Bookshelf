@@ -236,6 +236,23 @@ export default function CalendarScreen() {
     }
   };
 
+  const handleDeleteSession = (sessionId: string) => {
+    Alert.alert("Remove Entry", "Remove this reading entry from the calendar?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await deleteReadingSession(sessionId);
+          } catch {
+            Alert.alert("Error", "Could not remove this entry.");
+          }
+        },
+      },
+    ]);
+  };
+
   const selectedDayItems = dayBooksByDate.get(selectedDate) || [];
   const previewDayCount = enumerateDatesInclusive(fromDate, toDate).length;
 
@@ -536,7 +553,7 @@ export default function CalendarScreen() {
               </Text>
             </View>
             <TouchableOpacity
-              onPress={() => deleteReadingSession(entry.sessionId)}
+              onPress={() => handleDeleteSession(entry.sessionId)}
             >
               <Ionicons name="trash-outline" size={18} color="#DC2626" />
             </TouchableOpacity>

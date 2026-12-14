@@ -58,7 +58,6 @@ Shelfora/
 ├── assets/
 │   ├── decorations/
 │   ├── fonts/
-│   ├── icons/
 │   └── images/
 ├── src/
 │   ├── app/
@@ -75,10 +74,11 @@ Shelfora/
 │   │   ├── book/
 │   │   │   └── [id].tsx           # Book details & reading progress update
 │   │   ├── addBook.tsx           # Add book (manual + cover pick + API search)
+│   │   ├── profile.tsx           # Account details, password, delete account
 │   │   └── _layout.tsx           # Root Stack + Auth/App providers
 │   ├── components/
 │   │   ├── books/                # BookCard
-│   │   ├── bookshelf/            # PottedPlant
+│   │   ├── bookshelf/            # ShelfDecoration
 │   │   ├── calendar/             # MiniStarRow
 │   │   ├── common/               # ProgressBar
 │   │   ├── dashboard/            # GoalBanner
@@ -87,7 +87,8 @@ Shelfora/
 │   │   └── firebase.ts           # Firebase app, Auth (AsyncStorage), Firestore
 │   ├── constants/
 │   │   ├── bookStatuses.ts
-│   │   └── bookshelfOptions.ts
+│   │   ├── bookshelfOptions.ts
+│   │   └── shelfDecorations.ts
 │   ├── context/
 │   │   ├── AppContext.tsx        # Combines the four contexts + useApp()
 │   │   ├── AuthContext.tsx

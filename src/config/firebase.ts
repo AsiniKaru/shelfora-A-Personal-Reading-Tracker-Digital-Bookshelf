@@ -43,5 +43,16 @@ function createFirestore(): Firestore {
 }
 
 export const db = createFirestore();
+
+// Firestore prints a scary offline warning on the first Android connection
+// even though it reconnects by itself. Hide just that message and keep every
+// other Firestore error visible.
+const logConsoleError = console.error;
+console.error = (...args: any[]) => {
+  const message = args.map((arg) => String(arg)).join(" ");
+  if (message.includes("Could not reach Cloud Firestore backend")) return;
+  logConsoleError(...args);
+};
+
 export { auth };
 export default app;

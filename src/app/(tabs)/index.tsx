@@ -659,7 +659,7 @@ export default function BookshelfHomeScreen() {
         <View style={styles.emptyShelf}>
           <Ionicons name="book-outline" size={44} color="#9A8C82" />
           <Text style={[styles.emptyTitle, { color: activeTheme.text }]}>
-            No books on "{currentShelfObj?.name || "this shelf"}" yet
+            No books on &quot;{currentShelfObj?.name || "this shelf"}&quot; yet
           </Text>
           <TouchableOpacity
             style={[styles.ctaBtn, { backgroundColor: activeTheme.accent }]}
@@ -707,7 +707,7 @@ export default function BookshelfHomeScreen() {
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { maxHeight: "82%" }]}>
             <Text style={styles.modalTitle}>
-              Add to "{currentShelfObj?.name || "Shelf"}"
+              Add to &quot;{currentShelfObj?.name || "Shelf"}&quot;
             </Text>
             <Text style={styles.modalSubtitle}>
               Select books from your library ({selectedBookIds.length} selected)

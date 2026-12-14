@@ -41,9 +41,13 @@ export function listenToUserProfile(
   uid: string,
   callback: (data: any | null) => void
 ) {
-  return onSnapshot(doc(db, "users", uid), (snap) => {
-    callback(snap.exists() ? snap.data() : null);
-  });
+  return onSnapshot(
+    doc(db, "users", uid),
+    (snap) => {
+      callback(snap.exists() ? snap.data() : null);
+    },
+    (error) => console.error("Could not load your profile:", error)
+  );
 }
 
 export async function loginUser(email: string, password: string) {

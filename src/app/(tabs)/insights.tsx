@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
     Alert,
     ScrollView,
@@ -20,14 +20,9 @@ import { calculateGoalPercent } from "../../utils/progressCalculator";
 export default function InsightsScreen() {
   const { books, readingSessions, profile, updateUserProfile } = useApp();
   const router = useRouter();
-  const [goalInput, setGoalInput] = useState(String(profile?.yearlyGoal ?? 20));
+  const [goalDraft, setGoalDraft] = useState<string | null>(null);
+  const goalInput = goalDraft ?? String(profile?.yearlyGoal ?? 20);
   const [savingGoal, setSavingGoal] = useState(false);
-
-  useEffect(() => {
-    if (profile?.yearlyGoal !== undefined) {
-      setGoalInput(String(profile.yearlyGoal));
-    }
-  }, [profile?.yearlyGoal]);
 
   const stats = useMemo(() => {
     const totalBooks = books.length;
@@ -77,6 +72,7 @@ export default function InsightsScreen() {
     try {
       setSavingGoal(true);
       await updateUserProfile({ yearlyGoal: nextGoal });
+      setGoalDraft(null);
       Alert.alert(
         "Goal Updated",
         `Yearly reading goal set to ${nextGoal} books.`,
@@ -127,7 +123,7 @@ export default function InsightsScreen() {
             style={[styles.input, { flex: 1, marginBottom: 0 }]}
             keyboardType="numeric"
             value={goalInput}
-            onChangeText={setGoalInput}
+            onChangeText={setGoalDraft}
             placeholder="Target books"
           />
           <TouchableOpacity

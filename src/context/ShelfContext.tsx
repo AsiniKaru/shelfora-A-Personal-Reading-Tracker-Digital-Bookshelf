@@ -5,6 +5,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { AuthContext } from "./AuthContext";
@@ -31,23 +32,31 @@ export function ShelfProvider({ children }: { children: React.ReactNode }) {
   const [shelfSettings, setShelfSettings] = useState<ShelfSettings>(
     DEFAULT_SHELF_SETTINGS
   );
+  const latestSettings = useRef(shelfSettings);
 
   useEffect(() => {
-    if (!user?.uid) {
-      setShelfSettings(DEFAULT_SHELF_SETTINGS);
-      return;
-    }
+    latestSettings.current = shelfSettings;
+  }, [shelfSettings]);
+
+  useEffect(() => {
+    if (!user?.uid) return;
 
     const unsubShelf = listenToShelfSettings(user.uid, setShelfSettings);
-    return () => unsubShelf();
+    return () => {
+      unsubShelf();
+      // Drop the data when the subscription ends (logout or user change).
+      setShelfSettings(DEFAULT_SHELF_SETTINGS);
+    };
   }, [user?.uid]);
 
   const updateShelfSettings = async (updates: Partial<ShelfSettings>) => {
     if (!user?.uid) return;
+    // Read the latest value so two quick updates don't overwrite each other.
     const nextSettings: ShelfSettings = {
-      ...shelfSettings,
+      ...latestSettings.current,
       ...updates,
     };
+    latestSettings.current = nextSettings;
     setShelfSettings(nextSettings);
     await saveShelfSettings(user.uid, nextSettings);
   };

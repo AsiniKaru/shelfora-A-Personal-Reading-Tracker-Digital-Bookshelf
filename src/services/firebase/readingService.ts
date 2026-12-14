@@ -41,7 +41,7 @@ export function listenToReadingSessions(
       };
     });
     callback(list);
-  });
+  }, (error) => console.error("Could not load reading sessions:", error));
 }
 
 export async function createReadingSession(

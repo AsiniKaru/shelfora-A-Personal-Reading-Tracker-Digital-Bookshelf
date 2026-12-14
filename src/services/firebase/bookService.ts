@@ -65,7 +65,7 @@ export function listenToBooks(
       };
     });
     callback(list);
-  });
+  }, (error) => console.error("Could not load books:", error));
 }
 
 export async function createBook(
