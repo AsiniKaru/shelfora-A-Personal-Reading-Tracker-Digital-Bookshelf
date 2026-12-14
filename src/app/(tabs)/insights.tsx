@@ -1,3 +1,5 @@
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
     Alert,
@@ -17,6 +19,7 @@ import { calculateGoalPercent } from "../../utils/progressCalculator";
 
 export default function InsightsScreen() {
   const { books, readingSessions, profile, updateUserProfile } = useApp();
+  const router = useRouter();
   const [goalInput, setGoalInput] = useState(String(profile?.yearlyGoal ?? 20));
   const [savingGoal, setSavingGoal] = useState(false);
 
@@ -91,6 +94,20 @@ export default function InsightsScreen() {
       <Text style={styles.headerSub}>
         Your reading progress, habits, and annual goal
       </Text>
+
+      {/* My Details entry */}
+      <TouchableOpacity
+        style={styles.detailsRow}
+        onPress={() => router.push("/profile" as any)}
+      >
+        <View>
+          <Text style={styles.detailsTitle}>My Details</Text>
+          <Text style={styles.detailsSub}>
+            {profile?.email || "Manage your account"}
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color="#64748B" />
+      </TouchableOpacity>
 
       {/* Yearly Goal Card */}
       <View style={styles.card}>
@@ -200,6 +217,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   saveBtnText: { color: "#fff", fontWeight: "600", fontSize: 13 },
+  detailsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#fff",
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    marginBottom: 14,
+  },
+  detailsTitle: { fontSize: 16, fontWeight: "700", color: "#0F172A" },
+  detailsSub: { fontSize: 12, color: "#64748B", marginTop: 2 },
   statsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",

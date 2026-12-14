@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View, Image, StyleSheet, ActivityIndicator, Text } from 'react-native';
-import { Slot, SplashScreen, useRouter, useSegments } from 'expo-router';
+import { Stack, SplashScreen, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider } from '../context/AuthContext';
 import { BooksProvider } from '../context/BooksContext';
@@ -35,7 +35,8 @@ function RootNavigator() {
     );
   }
 
-  return <Slot />;
+  // The Stack gives addBook and book/[id] a header they can configure.
+  return <Stack screenOptions={{ headerShown: false }} />;
 }
 
 export default function RootLayout() {

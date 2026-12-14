@@ -14,10 +14,13 @@ import {
 } from "react-native";
 import {
     SHELF_MODES,
-    SHELF_PLANTS,
     type ShelfModeKey,
-    type ShelfPlantDecor,
 } from "../../constants/bookshelfOptions";
+import {
+    resolveShelfDecorationId,
+    SHELF_DECORATIONS,
+    type ShelfDecoration as ShelfDecorationItem,
+} from "../../constants/shelfDecorations";
 import { SHELF_THEMES, type ShelfThemeKey } from "../../theme/themes";
 import { useApp, type BookItem } from "../../context/AppContext";
 import { ShelfDecoration } from "../../components/bookshelf/ShelfDecoration";
@@ -30,7 +33,7 @@ interface CustomShelf {
 
 type ShelfSlotItem =
   | { kind: "book"; slotId: string; book: BookItem }
-  | { kind: "plant"; slotId: string; plant: ShelfPlantDecor };
+  | { kind: "plant"; slotId: string; plant: ShelfDecorationItem };
 
 function moveItem<T>(arr: T[], fromIndex: number, toIndex: number): T[] {
   if (
@@ -92,7 +95,10 @@ export default function BookshelfHomeScreen() {
   const currentLayout: ShelfModeKey =
     shelfSettings.layout === "cover" ? "cover" : "spine";
 
-  const activePlantKeys = shelfSettings.selectedDecorations || ["pink_tulips"];
+  // Each shelf keeps its own decorations.
+  const activeDecorations = (
+    shelfSettings.shelfDecorations?.[activeShelfId] || []
+  ).map((key) => resolveShelfDecorationId(key) ?? key);
 
   const currentShelfObj =
     customShelves.find((s) => s.id === activeShelfId) || customShelves[0];
@@ -192,13 +198,15 @@ export default function BookshelfHomeScreen() {
         slotId: `book:${b.id}`,
         book: b,
       })),
-      ...activePlantKeys
-        .map((pKey) => SHELF_PLANTS.find((p) => p.key === pKey))
-        .filter((p): p is ShelfPlantDecor => Boolean(p))
-        .map((p) => ({
+      ...activeDecorations
+        .map((decorationId) =>
+          SHELF_DECORATIONS.find((d) => d.id === decorationId)
+        )
+        .filter((d): d is ShelfDecorationItem => Boolean(d))
+        .map((d) => ({
           kind: "plant" as const,
-          slotId: `plant:${p.key}`,
-          plant: p,
+          slotId: `plant:${d.id}`,
+          plant: d,
         })),
     ];
 
@@ -221,7 +229,7 @@ export default function BookshelfHomeScreen() {
       if (idxA !== idxB) return idxA - idxB;
       return a.slotId.localeCompare(b.slotId);
     });
-  }, [shelfBooks, activePlantKeys, shelfSettings.shelfOrder]);
+  }, [shelfBooks, activeDecorations, shelfSettings.shelfOrder]);
 
   const shelfRows = useMemo(() => {
     const chunkSize = currentLayout === "spine" ? 7 : 4;
@@ -239,15 +247,20 @@ export default function BookshelfHomeScreen() {
     return { tbrCount, readCount, goalCount };
   }, [books, profile?.yearlyGoal]);
 
-  const handleTogglePlant = async (plantKey: string) => {
-    const exists = activePlantKeys.includes(plantKey);
-    const nextPlants = exists
-      ? activePlantKeys.filter((k) => k !== plantKey)
-      : [...activePlantKeys, plantKey];
-    if (selectedSlotId === `plant:${plantKey}`) {
+  const handleToggleDecoration = async (decorationId: string) => {
+    const exists = activeDecorations.includes(decorationId);
+    const nextDecorations = exists
+      ? activeDecorations.filter((id) => id !== decorationId)
+      : [...activeDecorations, decorationId];
+    if (selectedSlotId === `plant:${decorationId}`) {
       setSelectedSlotId(null);
     }
-    await updateShelfSettings({ selectedDecorations: nextPlants });
+    await updateShelfSettings({
+      shelfDecorations: {
+        ...(shelfSettings.shelfDecorations || {}),
+        [activeShelfId]: nextDecorations,
+      },
+    });
   };
 
   const handleMoveSelectedSlot = async (delta: number) => {
@@ -310,7 +323,7 @@ export default function BookshelfHomeScreen() {
           style={[styles.plantSlotWrapper, isSelected && styles.selectedSlot]}
           onPress={() => handleSlotTap(slot)}
         >
-          <ShelfDecoration plant={slot.plant} />
+          <ShelfDecoration decorationId={slot.plant.id} />
         </TouchableOpacity>
       );
     }
@@ -374,7 +387,7 @@ export default function BookshelfHomeScreen() {
             style={[styles.greeting, { color: activeTheme.text }]}
             numberOfLines={1}
           >
-            {profile?.name ? `${profile.name}'s Shelf` : "My Bookshelf"}
+            {profile?.name ? `${profile.name}'s Library` : "My Bookshelf"}
           </Text>
           <Text style={[styles.subText, { color: activeTheme.subText }]}>
             {books.length} books in library
@@ -616,14 +629,14 @@ export default function BookshelfHomeScreen() {
           </View>
 
           <Text style={[styles.customLabel, { color: activeTheme.text }]}>
-            Shelf Plants & Flowers (Tap to Place on Shelf)
+            Shelf Decorations (Tap to Place on Shelf)
           </Text>
           <View style={styles.optionRow}>
-            {SHELF_PLANTS.map((pl) => {
-              const active = activePlantKeys.includes(pl.key);
+            {SHELF_DECORATIONS.map((dec) => {
+              const active = activeDecorations.includes(dec.id);
               return (
                 <TouchableOpacity
-                  key={pl.key}
+                  key={dec.id}
                   style={[
                     styles.plantPickerChip,
                     active && {
@@ -631,9 +644,9 @@ export default function BookshelfHomeScreen() {
                       backgroundColor: "#FAF5EE",
                     },
                   ]}
-                  onPress={() => handleTogglePlant(pl.key)}
+                  onPress={() => handleToggleDecoration(dec.id)}
                 >
-                  <ShelfDecoration plant={pl} />
+                  <ShelfDecoration decorationId={dec.id} />
                 </TouchableOpacity>
               );
             })}

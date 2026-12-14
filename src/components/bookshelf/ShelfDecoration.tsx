@@ -3,12 +3,10 @@ import { getShelfDecorationById } from "../../constants/shelfDecorations";
 
 interface ShelfDecorationProps {
   decorationId?: string;
-  plant?: { id?: string; key?: string } | null;
 }
 
-export function ShelfDecoration({ decorationId, plant }: ShelfDecorationProps) {
-  const resolvedId = decorationId ?? plant?.key ?? plant?.id;
-  const decoration = getShelfDecorationById(resolvedId);
+export function ShelfDecoration({ decorationId }: ShelfDecorationProps) {
+  const decoration = getShelfDecorationById(decorationId);
 
   if (!decoration) {
     return null;
@@ -31,8 +29,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   icon: {
-    width: 36,
-    height: 36,
+    width: 80,
+    height: 80,
   },
 });
 

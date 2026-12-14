@@ -42,6 +42,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Allow Shelfora to choose a book cover from your photos.",
+          "cameraPermission": "Allow Shelfora to take a photo of your book cover.",
           "microphonePermission": false
         }
       ]

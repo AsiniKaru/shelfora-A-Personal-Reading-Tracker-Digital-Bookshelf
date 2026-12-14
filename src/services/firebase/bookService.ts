@@ -58,6 +58,7 @@ export function listenToBooks(
         notes: raw.notes || "",
         isFavourite: Boolean(raw.isFavourite),
         onShelf: raw.onShelf !== undefined ? Boolean(raw.onShelf) : true,
+        shelfId: raw.shelfId || "main",
         startDate: raw.startDate || null,
         finishDate: raw.finishDate || null,
         createdAt: raw.createdAt || null,

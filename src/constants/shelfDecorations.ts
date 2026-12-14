@@ -31,10 +31,14 @@ const PLANT_KEY_TO_DECO: Record<string, string> = {
   terracotta_fern: 'deco-5',
 };
 
-export function getShelfDecorationById(id?: string): ShelfDecoration | undefined {
+export function resolveShelfDecorationId(id?: string): string | undefined {
   if (!id) {
     return undefined;
   }
-  const decoId = PLANT_KEY_TO_DECO[id] ?? id;
+  return PLANT_KEY_TO_DECO[id] ?? id;
+}
+
+export function getShelfDecorationById(id?: string): ShelfDecoration | undefined {
+  const decoId = resolveShelfDecorationId(id);
   return SHELF_DECORATIONS.find((item) => item.id === decoId);
 }

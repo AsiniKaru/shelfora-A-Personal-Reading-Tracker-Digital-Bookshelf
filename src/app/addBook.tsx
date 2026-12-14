@@ -21,6 +21,14 @@ import {
 } from "../services/api/googleBooksService";
 import { uploadCoverToCloudinary } from "../services/api/cloudinaryService";
 
+const coverPickerOptions: ImagePicker.ImagePickerOptions = {
+  mediaTypes: ["images"],
+  allowsEditing: true,
+  aspect: [2, 3],
+  quality: 0.7,
+  base64: true,
+};
+
 export default function AddBookScreen() {
   const router = useRouter();
   const { addBook } = useBooks();
@@ -90,6 +98,14 @@ export default function AddBookScreen() {
     }
   };
 
+  const applyPickedImage = (result: ImagePicker.ImagePickerResult) => {
+    if (!result.canceled && result.assets?.[0]) {
+      const asset = result.assets[0];
+      setPickedImageUri(asset.uri);
+      setPickedImageBase64(asset.base64 || null);
+    }
+  };
+
   const handlePickFromGallery = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
@@ -100,19 +116,26 @@ export default function AddBookScreen() {
       return;
     }
 
-    const pickerResult = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [2, 3],
-      quality: 0.7,
-      base64: true,
-    });
+    const pickerResult = await ImagePicker.launchImageLibraryAsync(
+      coverPickerOptions,
+    );
+    applyPickedImage(pickerResult);
+  };
 
-    if (!pickerResult.canceled && pickerResult.assets?.[0]) {
-      const asset = pickerResult.assets[0];
-      setPickedImageUri(asset.uri);
-      setPickedImageBase64(asset.base64 || null);
+  const handleTakePhoto = async () => {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        "Camera Permission Needed",
+        "Please allow camera access in your phone settings to take a book cover photo.",
+      );
+      return;
     }
+
+    const cameraResult = await ImagePicker.launchCameraAsync(
+      coverPickerOptions,
+    );
+    applyPickedImage(cameraResult);
   };
 
   const handleSaveManualBook = async () => {
@@ -248,6 +271,14 @@ export default function AddBookScreen() {
                   <Text style={styles.galleryBtnText}>
                     {pickedImageUri ? "Change Photo" : "Choose from Gallery"}
                   </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.galleryBtn, styles.cameraBtn]}
+                  onPress={handleTakePhoto}
+                >
+                  <Ionicons name="camera-outline" size={18} color="#FFFFFF" />
+                  <Text style={styles.galleryBtnText}>Take Photo</Text>
                 </TouchableOpacity>
 
                 {pickedImageUri ? (
@@ -500,6 +531,9 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontWeight: "700",
     fontSize: 13,
+  },
+  cameraBtn: {
+    backgroundColor: "#E07A3F",
   },
   removePhotoBtn: {
     alignSelf: "flex-start",
