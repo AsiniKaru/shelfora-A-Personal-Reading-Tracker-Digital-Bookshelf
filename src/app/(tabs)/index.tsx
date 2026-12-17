@@ -125,6 +125,54 @@ export default function BookshelfHomeScreen() {
     setDropdownOpen(false);
   };
 
+  const handleDeleteShelf = () => {
+    if (activeShelfId === "main") return;
+    const shelfName = currentShelfObj?.name || "this shelf";
+
+    Alert.alert(
+      "Delete Shelf",
+      `Delete "${shelfName}"? The books on it will move to Main Shelf.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              const booksOnShelf = books.filter(
+                (b) => (b.shelfId || "main") === activeShelfId
+              );
+              await Promise.all(
+                booksOnShelf.map((b) => updateBook(b.id, { shelfId: "main" }))
+              );
+
+              const nextDecorations = {
+                ...(shelfSettings.shelfDecorations || {}),
+              };
+              delete nextDecorations[activeShelfId];
+
+              await updateShelfSettings({
+                customShelves: customShelves.filter(
+                  (s) => s.id !== activeShelfId
+                ),
+                shelfDecorations: nextDecorations,
+              });
+
+              setActiveShelfId("main");
+              setSelectedSlotId(null);
+              setDropdownOpen(false);
+            } catch (err: any) {
+              Alert.alert(
+                "Couldn't delete this shelf",
+                getFriendlyErrorMessage(err, "Please try again.")
+              );
+            }
+          },
+        },
+      ]
+    );
+  };
+
   // Books belonging to the active shelf (books with no shelfId default to "main")
   const shelfBooks = useMemo(() => {
     return books.filter((b) => {
@@ -516,6 +564,18 @@ export default function BookshelfHomeScreen() {
             New Shelf
           </Text>
         </TouchableOpacity>
+
+        {activeShelfId !== "main" && (
+          <TouchableOpacity
+            style={[
+              styles.createShelfBtn,
+              { backgroundColor: activeTheme.cardBg },
+            ]}
+            onPress={handleDeleteShelf}
+          >
+            <Ionicons name="trash-outline" size={18} color="#B83B32" />
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Dropdown Menu to Choose Which Shelf Is Visible on Dashboard */}
