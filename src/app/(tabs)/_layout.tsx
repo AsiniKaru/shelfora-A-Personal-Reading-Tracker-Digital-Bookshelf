@@ -1,8 +1,10 @@
-import { Platform } from "react-native";
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
+
   return (
     <Tabs
       screenOptions={{
@@ -24,9 +26,9 @@ export default function TabsLayout() {
           backgroundColor: "#FFFFFF",
           borderTopColor: "#EADFD2",
           borderTopWidth: 1,
-          height: Platform.OS === "ios" ? 84 : 64,
-          paddingBottom: Platform.OS === "ios" ? 24 : 8,
-          paddingTop: 6,
+          // Leave room for the phone's navigation bar / home indicator.
+          height: 50 + insets.bottom,
+          paddingBottom: insets.bottom + 4
         },
         tabBarLabelStyle: {
           fontSize: 11,

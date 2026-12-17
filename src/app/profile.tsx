@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { useApp } from "../context/AppContext";
+import { getFriendlyErrorMessage } from "../utils/errorMessages";
 import {
   changePassword,
   deleteAuthUser,
@@ -48,26 +49,10 @@ export default function ProfileScreen() {
       setNameDraft(null);
       Alert.alert("Saved", "Your details were updated.");
     } catch {
-      Alert.alert("Error", "Could not update your details.");
+      Alert.alert("Couldn't update your details", "Please try again.");
     } finally {
       setSavingDetails(false);
     }
-  };
-
-  const authErrorMessage = (err: any, fallback: string) => {
-    if (
-      err?.code === "auth/invalid-credential" ||
-      err?.code === "auth/wrong-password"
-    ) {
-      return "Your current password is incorrect.";
-    }
-    if (err?.code === "auth/weak-password") {
-      return "The new password is too weak. Use at least 6 characters.";
-    }
-    if (err?.code === "auth/requires-recent-login") {
-      return "Please log out and log in again, then try once more.";
-    }
-    return err?.message || fallback;
   };
 
   const handleChangePassword = async () => {
@@ -87,7 +72,7 @@ export default function ProfileScreen() {
     } catch (err: any) {
       Alert.alert(
         "Could Not Change Password",
-        authErrorMessage(err, "Please try again."),
+        getFriendlyErrorMessage(err, "Please try again."),
       );
     } finally {
       setSavingPassword(false);
@@ -128,7 +113,7 @@ export default function ProfileScreen() {
                 "Could Not Delete Account",
                 dataDeleted
                   ? "Your library was removed, but the account could not be deleted. Please log in again and retry."
-                  : authErrorMessage(err, "Please try again."),
+                  : getFriendlyErrorMessage(err, "Please try again."),
               );
             } finally {
               setDeletingAccount(false);

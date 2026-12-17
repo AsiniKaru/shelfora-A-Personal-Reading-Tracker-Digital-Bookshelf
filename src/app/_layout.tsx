@@ -7,6 +7,7 @@ import { BooksProvider } from '../context/BooksContext';
 import { ShelfProvider } from '../context/ShelfContext';
 import { ReadingProvider } from '../context/ReadingContext';
 import { useAuth } from '../hooks/useAuth';
+import '../utils/webAlert';
 
 // Keep native splash visible until custom loading checks pass
 SplashScreen.preventAutoHideAsync();
@@ -65,7 +66,7 @@ export default function RootLayout() {
         <Image
           source={require('../../assets/images/splash-icon.png')}
           style={styles.splashImage}
-          resizeMode="cover"
+          resizeMode="contain"
         />
         <View style={styles.loaderContainer}>
           <ActivityIndicator size="small" color="#9C6B43" style={styles.spinner} />
@@ -98,11 +99,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   splashImage: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
     width: '100%',
-    height: '100%',
+    height: '55%',
   },
   loaderContainer: {
     position: 'absolute',

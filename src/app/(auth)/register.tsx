@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useAuth } from "../../hooks/useAuth";
 import { hasMinLength, isBlank } from "../../utils/validation";
+import { getFriendlyErrorMessage } from "../../utils/errorMessages";
 
 export default function RegisterScreen() {
   const { register } = useAuth();
@@ -34,8 +35,11 @@ export default function RegisterScreen() {
       router.replace("/(tabs)/index" as any);
     } catch (err: any) {
       Alert.alert(
-        "Registration failed",
-        err?.message || "Could not create account.",
+        "Couldn't create your account",
+        getFriendlyErrorMessage(
+          err,
+          "Please check your details and try again.",
+        ),
       );
     } finally {
       setSubmitting(false);

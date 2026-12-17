@@ -63,7 +63,7 @@ export default function LibraryScreen() {
     try {
       await updateBook(bookId, { isFavourite: !currentVal });
     } catch {
-      Alert.alert("Error", "Could not update favourite status.");
+      Alert.alert("Couldn't update favourite", "Please try again.");
     }
   };
 
@@ -77,7 +77,7 @@ export default function LibraryScreen() {
           try {
             await deleteBook(bookId);
           } catch {
-            Alert.alert("Error", "Could not delete book.");
+            Alert.alert("Couldn't delete this book", "Please try again.");
           }
         },
       },
@@ -289,7 +289,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700",
     color: "#3A2F29",
-    lineHeight: 16,
   },
   filterPillTextActive: {
     color: "#FFFFFF",

@@ -20,6 +20,7 @@ import {
   type ExternalBookResult,
 } from "../services/api/googleBooksService";
 import { uploadCoverToCloudinary } from "../services/api/cloudinaryService";
+import { getFriendlyErrorMessage } from "../utils/errorMessages";
 
 const coverPickerOptions: ImagePicker.ImagePickerOptions = {
   mediaTypes: ["images"],
@@ -64,7 +65,10 @@ export default function AddBookScreen() {
       const mapped = await searchBooksOnline(query);
       setResults(mapped);
     } catch (err: any) {
-      Alert.alert("Search Error", err?.message || "Could not search books.");
+      Alert.alert(
+        "Couldn't search books",
+        getFriendlyErrorMessage(err, "Check your connection and try again."),
+      );
     } finally {
       setSearching(false);
     }
@@ -92,7 +96,10 @@ export default function AddBookScreen() {
       Alert.alert("Added to Shelfora", `"${item.title}" is now on your shelf.`);
       router.back();
     } catch (err: any) {
-      Alert.alert("Error", err?.message || "Could not add book.");
+      Alert.alert(
+        "Couldn't add this book",
+        getFriendlyErrorMessage(err, "Please try again."),
+      );
     } finally {
       setAddingId(null);
     }
@@ -174,8 +181,8 @@ export default function AddBookScreen() {
       router.back();
     } catch (err: any) {
       Alert.alert(
-        "Could Not Add Book",
-        err?.message || "Something went wrong while saving your book.",
+        "Couldn't add this book",
+        getFriendlyErrorMessage(err, "Please try again."),
       );
     } finally {
       setSavingManual(false);

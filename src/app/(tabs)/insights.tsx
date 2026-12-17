@@ -78,7 +78,7 @@ export default function InsightsScreen() {
         `Yearly reading goal set to ${nextGoal} books.`,
       );
     } catch {
-      Alert.alert("Error", "Could not update reading goal.");
+      Alert.alert("Couldn't update your goal", "Please try again.");
     } finally {
       setSavingGoal(false);
     }

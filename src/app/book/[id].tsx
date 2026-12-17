@@ -17,6 +17,7 @@ import {
     type ReadingStatusKey,
 } from "../../constants/bookStatuses";
 import { useBooks } from "../../hooks/useBooks";
+import { getFriendlyErrorMessage } from "../../utils/errorMessages";
 import { ProgressBar } from "../../components/common/ProgressBar";
 import { todayISO } from "../../utils/dateHelpers";
 import { calculateProgressPercent } from "../../utils/progressCalculator";
@@ -97,7 +98,10 @@ export default function BookDetailScreen() {
       setIsEditing(false);
       Alert.alert("Saved", "Book details updated.");
     } catch (err: any) {
-      Alert.alert("Error", err?.message || "Could not save changes.");
+      Alert.alert(
+        "Couldn't save changes",
+        getFriendlyErrorMessage(err, "Please try again."),
+      );
     } finally {
       setSaving(false);
     }
@@ -114,7 +118,10 @@ export default function BookDetailScreen() {
             await deleteBook(book.id);
             router.back();
           } catch (err: any) {
-            Alert.alert("Error", err?.message || "Could not delete book.");
+            Alert.alert(
+              "Couldn't delete this book",
+              getFriendlyErrorMessage(err, "Please try again."),
+            );
           }
         },
       },

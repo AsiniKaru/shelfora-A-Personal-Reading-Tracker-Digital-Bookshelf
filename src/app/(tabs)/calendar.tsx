@@ -11,6 +11,7 @@ import {
     View,
 } from "react-native";
 import { useApp, type BookItem } from "../../context/AppContext";
+import { getFriendlyErrorMessage } from "../../utils/errorMessages";
 import { MiniStarRow } from "../../components/calendar/MiniStarRow";
 import {
   enumerateDatesInclusive,
@@ -200,7 +201,10 @@ export default function CalendarScreen() {
         `"${activeBook.title}" placed on ${targetDate}.`,
       );
     } catch (err: any) {
-      Alert.alert("Error", err?.message || "Could not add book to date.");
+      Alert.alert(
+        "Couldn't update the calendar",
+        getFriendlyErrorMessage(err, "Please try again."),
+      );
     } finally {
       setApplying(false);
     }
@@ -230,7 +234,10 @@ export default function CalendarScreen() {
         `"${activeBook.title}" placed on ${dates.length} day(s) (${fromDate} to ${toDate}).`,
       );
     } catch (err: any) {
-      Alert.alert("Error", err?.message || "Could not update date range.");
+      Alert.alert(
+        "Couldn't update the date range",
+        getFriendlyErrorMessage(err, "Please try again."),
+      );
     } finally {
       setApplying(false);
     }
@@ -246,7 +253,7 @@ export default function CalendarScreen() {
           try {
             await deleteReadingSession(sessionId);
           } catch {
-            Alert.alert("Error", "Could not remove this entry.");
+            Alert.alert("Couldn't remove this entry", "Please try again.");
           }
         },
       },

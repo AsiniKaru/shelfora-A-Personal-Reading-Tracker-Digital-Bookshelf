@@ -10,6 +10,7 @@ import {
     Text,
     TextInput,
     TouchableOpacity,
+    useWindowDimensions,
     View,
 } from "react-native";
 import {
@@ -25,6 +26,7 @@ import { SHELF_THEMES, type ShelfThemeKey } from "../../theme/themes";
 import { useApp, type BookItem } from "../../context/AppContext";
 import { ShelfDecoration } from "../../components/bookshelf/ShelfDecoration";
 import { GoalBanner } from "../../components/dashboard/GoalBanner";
+import { getFriendlyErrorMessage } from "../../utils/errorMessages";
 
 interface CustomShelf {
   id: string;
@@ -94,6 +96,11 @@ export default function BookshelfHomeScreen() {
 
   const currentLayout: ShelfModeKey =
     shelfSettings.layout === "cover" ? "cover" : "spine";
+
+  // Fit as many items per shelf row as the screen allows.
+  const { width: screenWidth } = useWindowDimensions();
+  const rowGap = currentLayout === "spine" ? 5 : 10;
+  const bookWidth = currentLayout === "spine" ? 40 : 72;
 
   // Each shelf keeps its own decorations.
   const activeDecorations = (
@@ -172,8 +179,8 @@ export default function BookshelfHomeScreen() {
       setLibraryPickerVisible(false);
     } catch (err: any) {
       Alert.alert(
-        "Could Not Save to Shelf",
-        err?.message || "Failed to assign books to this shelf.",
+        "Couldn't update this shelf",
+        getFriendlyErrorMessage(err, "Please try again."),
       );
     } finally {
       setSavingShelfBooks(false);
@@ -232,13 +239,32 @@ export default function BookshelfHomeScreen() {
   }, [shelfBooks, activeDecorations, shelfSettings.shelfOrder]);
 
   const shelfRows = useMemo(() => {
-    const chunkSize = currentLayout === "spine" ? 7 : 4;
+    const maxRowWidth = screenWidth - 16;
     const rows: ShelfSlotItem[][] = [];
-    for (let i = 0; i < unifiedShelfSlots.length; i += chunkSize) {
-      rows.push(unifiedShelfSlots.slice(i, i + chunkSize));
+    let row: ShelfSlotItem[] = [];
+    let rowWidth = 0;
+
+    for (const slot of unifiedShelfSlots) {
+      // Decorations are 80 wide, book widths depend on the layout.
+      const slotWidth = slot.kind === "plant" ? 80 : bookWidth;
+      const nextWidth =
+        row.length === 0 ? slotWidth : rowWidth + rowGap + slotWidth;
+
+      if (row.length > 0 && nextWidth > maxRowWidth) {
+        rows.push(row);
+        row = [slot];
+        rowWidth = slotWidth;
+      } else {
+        row.push(slot);
+        rowWidth = nextWidth;
+      }
+    }
+
+    if (row.length > 0) {
+      rows.push(row);
     }
     return rows;
-  }, [unifiedShelfSlots, currentLayout]);
+  }, [unifiedShelfSlots, screenWidth, rowGap, bookWidth]);
 
   const statsSummary = useMemo(() => {
     const tbrCount = books.filter((b) => b.status === "want_to_read").length;
@@ -631,7 +657,11 @@ export default function BookshelfHomeScreen() {
           <Text style={[styles.customLabel, { color: activeTheme.text }]}>
             Shelf Decorations (Tap to Place on Shelf)
           </Text>
-          <View style={styles.optionRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.optionRow}
+          >
             {SHELF_DECORATIONS.map((dec) => {
               const active = activeDecorations.includes(dec.id);
               return (
@@ -650,7 +680,7 @@ export default function BookshelfHomeScreen() {
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </ScrollView>
         </View>
       )}
 

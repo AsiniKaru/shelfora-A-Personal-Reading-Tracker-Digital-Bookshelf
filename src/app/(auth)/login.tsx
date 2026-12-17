@@ -15,6 +15,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../hooks/useAuth';
+import { getFriendlyErrorMessage } from '../../utils/errorMessages';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -34,7 +35,10 @@ export default function LoginScreen() {
       setLoading(true);
       await login(email.trim(), password);
     } catch (err: any) {
-      Alert.alert('Login failed', err?.message || 'Could not sign in.');
+      Alert.alert(
+        "Couldn't sign in",
+        getFriendlyErrorMessage(err, "Please check your email and password."),
+      );
     } finally {
       setLoading(false);
     }
